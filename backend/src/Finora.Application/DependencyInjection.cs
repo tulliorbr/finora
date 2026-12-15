@@ -25,6 +25,9 @@ public static class DependencyInjection
         services.AddScoped<CategoryService>();
         services.AddScoped<TransactionService>();
         services.AddScoped<RecurrenceService>();
+        services.AddScoped<Accounts.AccountQueries>();
+        services.AddScoped<Transactions.TransactionQueries>();
+        services.AddScoped<Reports.ReportService>();
         return services;
     }
 }
