@@ -2,7 +2,7 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <OutputType>Exe</OutputType>
-    <NoWarn>$(NoWarn);CA1707;CA1001;CA2000;CA1063;CA1816;CA2234;CA1825</NoWarn>
+    <NoWarn>$(NoWarn);CA1707;CA1001;CA2000;CA1063;CA1816;CA2234;CA1825;xUnit1051;CA2012;CA1849;CA2201</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -10,7 +10,6 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <PackageReference Include="coverlet.collector" PrivateAssets="all" />
     <PackageReference Include="Testcontainers.PostgreSql" />
-    <PackageReference Include="Respawn" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <ProjectReference Include="..\..\src\Finora.Api\Finora.Api.csproj" />
