@@ -118,8 +118,8 @@ function ResultTab({ tab, from, to, regime, accountIds }: { tab: 'result' | 'cat
                 {r.monthly.map((m) => (
                   <tr key={`${m.year}-${m.month}`}>
                     <th scope="row">{monthLabel(m.year, m.month)}{m.partial && ' (parcial)'}</th>
-                    <td className="num"><Money value={m.income} currency={r.currency} /></td>
-                    <td className="num"><Money value={m.expenses} currency={r.currency} /></td>
+                    <td className="num"><Money value={m.income} currency={r.currency} neutral /></td>
+                    <td className="num"><Money value={m.expenses} currency={r.currency} neutral /></td>
                     <td className="num"><Money value={m.result} currency={r.currency} signed flow /></td>
                   </tr>
                 ))}
@@ -232,16 +232,16 @@ function CompareTab({ from, to, regime, accountIds }: { from: string; to: string
                 {([['Receitas', c.income, false], ['Despesas', c.expenses, true], ['Resultado', c.result, false]] as const).map(([label, v, inv]) => (
                   <tr key={label}>
                     <th scope="row">{label}</th>
-                    <td className="num"><Money value={v.a} currency={cur} /></td>
-                    <td className="num"><Money value={v.b} currency={cur} /></td>
+                    <td className="num"><Money value={v.a} currency={cur} neutral={label !== 'Resultado'} /></td>
+                    <td className="num"><Money value={v.b} currency={cur} neutral={label !== 'Resultado'} /></td>
                     <td className="num"><Delta v={v} currency={cur} invert={inv} /></td>
                   </tr>
                 ))}
                 {c.byCategory.map((x) => (
                   <tr key={x.categoryId} className="row--sub">
                     <th scope="row">{x.name} <span className="muted small">({x.kind === 'INCOME' ? 'receita' : 'despesa'})</span></th>
-                    <td className="num"><Money value={x.values.a} currency={cur} /></td>
-                    <td className="num"><Money value={x.values.b} currency={cur} /></td>
+                    <td className="num"><Money value={x.values.a} currency={cur} neutral /></td>
+                    <td className="num"><Money value={x.values.b} currency={cur} neutral /></td>
                     <td className="num"><Delta v={x.values} currency={cur} invert={x.kind === 'EXPENSE'} /></td>
                   </tr>
                 ))}

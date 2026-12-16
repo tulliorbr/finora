@@ -266,6 +266,7 @@ export type SettleTransactionInput = {
 
 export type TransactionDateField =
   | 'COMPETENCE'
+  | 'DATE'
   | 'DUE'
   | 'SETTLEMENT';
 

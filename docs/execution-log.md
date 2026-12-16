@@ -14,7 +14,9 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | `c1e3331` | M9–M10 | frontend |
 | `bef7c3a` | M11 | E2E Playwright + Compose |
 | `6eaec89` | M12 | desempenho, observabilidade, segurança |
-| (este) | M13 | README, deploy, CI, rastreabilidade |
+| `1ccc41f` | M13 | README, deploy, CI, rastreabilidade |
+| `6963580` | pós-entrega | conta de demonstração (`tools/demo/seed-demo.mjs`) |
+| (este) | pós-entrega | ajustes de vitrine vistos na revisão visual |
 
 ## 2. Desvios da spec/plano
 
@@ -52,6 +54,9 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | M12 | corpo GraphQL sem o limite de 256 KB; HSTS ausente; API usando superusuário do banco | revisão de segurança |
 | M13 | edição `THIS_AND_FUTURE` de série recriava ocorrências já cobertas por ocorrências preservadas (liquidadas/exceções) da série original, gerando duas obrigações no mesmo mês | teste novo de AC-009-13 (`AcceptanceGapTests`) |
 | M13 | OpenAPI (`/openapi/v1.json`, SPEC-013) referenciado mas nunca exposto | auditoria de rastreabilidade |
+| pós-entrega | filtro De/Até de Movimentações usava a data de **liquidação**, escondendo todas as previstas, embora a lista mostre e ordene por liquidação-ou-vencimento. Novo `dateField: DATE` (mesma expressão do índice da lista), usado pela tela e pelo export | revisão visual com a conta de demonstração |
+| pós-entrega | lista de Movimentações abria em ocorrências recorrentes 12 meses à frente; agora abre até o fim do mês seguinte, com o limite visível e um atalho para ver o resto | revisão visual |
+| pós-entrega | totais de receitas/despesas e valores de transferência em verde (cor de "entrada"); magnitudes agora ficam neutras (`<Money neutral>`) | revisão visual |
 
 ## 4. Limitações conhecidas (não corrigidas)
 

@@ -139,6 +139,24 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
     }
 
     [Fact]
+    public async Task Date_field_filters_on_settlement_or_due_date_so_planned_items_are_included()
+    {
+        var ana = await App.NewWorkspaceAsync();
+        var cc = await CreateAccount(ana, "Corrente", 1000m);
+        var poupanca = await CreateAccount(ana, "Poupança", 0m);
+        var mercado = await CategoryId(ana, "Mercado");
+        await Transfer(ana, cc, poupanca, 10m, new(2026, 12, 3)); // settled, inside
+        await Planned(ana, TransactionType.Expense, cc, mercado, 20m, new(2026, 12, 20)); // planned, inside
+        await Planned(ana, TransactionType.Expense, cc, mercado, 30m, new(2027, 6, 20)); // planned, after the range
+
+        Task<Page<Transaction>> Search(TransactionDateField field) => ana.Svc<TransactionQueries, Page<Transaction>>(q =>
+            q.SearchAsync(new TransactionFilter(DateField: field, From: new(2026, 12, 1), To: new(2027, 1, 31)), new TransactionOrder(), new PageRequest(10, null, null, null), default));
+
+        Assert.Equal([10m], (await Search(TransactionDateField.Settlement)).Items.Select(i => i.Node.Amount));
+        Assert.Equal([20m, 10m], (await Search(TransactionDateField.Date)).Items.Select(i => i.Node.Amount));
+    }
+
+    [Fact]
     [Trait("AC", "AC-015-10")]
     public async Task Comparison_returns_null_percentage_when_base_is_zero()
     {

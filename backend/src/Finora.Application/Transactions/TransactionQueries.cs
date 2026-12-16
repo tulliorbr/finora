@@ -12,6 +12,9 @@ public enum TransactionDateField
     Competence,
     Due,
     Settlement,
+
+    /// <summary>coalesce(settlement, due): the date the list shows and sorts by, so planned items are included.</summary>
+    Date,
 }
 
 /// <summary>Allowed orderings (SPEC-009 §7). DATE = coalesce(settlement, due).</summary>
@@ -82,6 +85,7 @@ public sealed class TransactionQueries(IFinoraDb db, RequestContext ctx, Workspa
             {
                 TransactionDateField.Competence => q.Where(t => t.CompetenceDate >= from),
                 TransactionDateField.Due => q.Where(t => t.DueDate >= from),
+                TransactionDateField.Date => q.Where(t => (t.SettlementDate ?? t.DueDate) >= from),
                 _ => q.Where(t => t.SettlementDate >= from),
             };
         }
@@ -92,6 +96,7 @@ public sealed class TransactionQueries(IFinoraDb db, RequestContext ctx, Workspa
             {
                 TransactionDateField.Competence => q.Where(t => t.CompetenceDate <= to),
                 TransactionDateField.Due => q.Where(t => t.DueDate <= to),
+                TransactionDateField.Date => q.Where(t => (t.SettlementDate ?? t.DueDate) <= to),
                 _ => q.Where(t => t.SettlementDate <= to),
             };
         }

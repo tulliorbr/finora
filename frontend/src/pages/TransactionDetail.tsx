@@ -65,7 +65,7 @@ export default function TransactionDetail() {
               </>} />
             <dl className="details">
               <div><dt>Valor</dt><dd>{tx.type === 'TRANSFER' ? <Money value={tx.amount} currency={tx.currency} /> : <Money value={signedAmount(tx.type, tx.amount)} currency={tx.currency} signed flow />}</dd></div>
-              {sign(tx.reversedAmount) !== 0 && <div><dt>Estornado</dt><dd><Money value={tx.reversedAmount} currency={tx.currency} /> · líquido <Money value={tx.netAmount} currency={tx.currency} /></dd></div>}
+              {sign(tx.reversedAmount) !== 0 && <div><dt>Estornado</dt><dd><Money value={tx.reversedAmount} currency={tx.currency} neutral /> · líquido <Money value={tx.netAmount} currency={tx.currency} /></dd></div>}
               <div><dt>{tx.type === 'TRANSFER' ? 'Origem → destino' : 'Conta'}</dt><dd>{tx.account.name}{tx.destinationAccount && <> → {tx.destinationAccount.name}</>}</dd></div>
               {tx.category && <div><dt>Categoria</dt><dd>{tx.category.name}</dd></div>}
               <div><dt>Competência</dt><dd>{formatDate(tx.competenceDate)}</dd></div>

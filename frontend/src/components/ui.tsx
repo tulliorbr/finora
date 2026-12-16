@@ -4,11 +4,12 @@ import { t, type StatusKey } from '../i18n/pt-BR';
 import { errorCode, errorMessage } from '../apollo/client';
 
 /** UI-01 / NFR-UX-03: sign, icon and text label — color is reinforcement only. */
-export function Money({ value, currency = 'BRL', signed = false, flow = false, className = '' }: {
-  value: DecimalString; currency?: string; signed?: boolean; flow?: boolean; className?: string;
+export function Money({ value, currency = 'BRL', signed = false, flow = false, neutral = false, className = '' }: {
+  /** neutral: a magnitude (income total, expense total, transfer amount), not a balance or a result: no in/out color. */
+  value: DecimalString; currency?: string; signed?: boolean; flow?: boolean; neutral?: boolean; className?: string;
 }) {
   const s = sign(value);
-  const dir = s > 0 ? 'in' : s < 0 ? 'out' : 'zero';
+  const dir = neutral ? 'neutral' : s > 0 ? 'in' : s < 0 ? 'out' : 'zero';
   return (
     <span className={`money money--${dir} ${className}`}>
       {flow && s !== 0 && (

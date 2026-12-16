@@ -8,7 +8,7 @@ import { TransactionForm } from '../features/TransactionForm';
 import { AccountOptionsQuery } from '../features/queries';
 import { useWorkspace } from '../auth/session';
 import { downloadCsv } from '../lib/rest';
-import { formatDate } from '../lib/dates';
+import { addMonths, formatDate, monthEnd, todayIn } from '../lib/dates';
 import { nodesOf } from '../lib/graph';
 import { signedAmount } from '../lib/money';
 import { useToast } from '../components/toast';
@@ -39,7 +39,13 @@ export default function Transactions() {
   const status = params.get('status') as TransactionStatus | null;
   const accountId = params.get('account');
   const from = params.get('from') ?? '';
-  const to = params.get('to') ?? '';
+  // Recurring series materialize up to 12 months ahead; by default the list stops at the end of next month
+  // so it opens on what is happening now. "to=all" removes the limit.
+  // A series' own list ("ver ocorrências") shows every occurrence.
+  const defaultTo = monthEnd(addMonths(todayIn(workspace.timeZone), 1));
+  const rawTo = params.get('to');
+  const usesDefaultTo = rawTo === null && !params.get('series');
+  const to = usesDefaultTo ? defaultTo : rawTo === 'all' ? '' : (rawTo ?? '');
   const overdue = params.get('overdue') === '1';
   const seriesId = params.get('series');
 
@@ -48,6 +54,8 @@ export default function Transactions() {
     types: type ? [type] : null,
     statuses: status ? [status] : null,
     accountIds: accountId ? [accountId] : null,
+    // The list shows and sorts by settlement-or-due date; filtering on the same date keeps planned items in.
+    dateField: from || to ? ('DATE' as const) : null,
     from: from || null,
     to: to || null,
     overdue: overdue || null,
@@ -61,7 +69,7 @@ export default function Transactions() {
     setParams(next, { replace: true });
   };
   const exportCsv = () => downloadCsv('/api/exports/transactions.csv', {
-    search: search || undefined, types: type ?? undefined, statuses: status ?? undefined, accountIds: accountId ?? undefined, from: from || undefined, to: to || undefined,
+    search: search || undefined, types: type ?? undefined, statuses: status ?? undefined, accountIds: accountId ?? undefined, from: from || undefined, to: to || undefined, dateField: from || to ? 'DATE' : undefined,
   }, workspace.workspaceId).catch((e: Error) => toast.show({ message: e.message, tone: 'error' }));
 
   return (
@@ -88,9 +96,15 @@ export default function Transactions() {
           </select>
         </label>
         <label>De <input type="date" value={from} onChange={(e) => set('from', e.target.value)} /></label>
-        <label>Até <input type="date" value={to} onChange={(e) => set('to', e.target.value)} /></label>
+        <label>Até <input type="date" value={to} onChange={(e) => set('to', e.target.value || 'all')} /></label>
         <label className="checkbox"><input type="checkbox" checked={overdue} onChange={(e) => set('overdue', e.target.checked ? '1' : '')} /> Só vencidas</label>
       </form>
+      {usesDefaultTo && (
+        <p className="muted small">
+          Mostrando até {formatDate(defaultTo)}.{' '}
+          <button type="button" className="link-button" onClick={() => set('to', 'all')}>Ver também as previstas depois disso</button>
+        </p>
+      )}
       <DataState loading={loading && !data} error={error} onRetry={() => void refetch()} empty={rows.length === 0} emptyText="Nenhuma movimentação encontrada.">
         <div className="table-wrap">
           <table className="table">
@@ -106,7 +120,7 @@ export default function Transactions() {
                   <td><StatusBadge status={x.status} overdue={x.isOverdue} /></td>
                   <td className="num">
                     {x.type === 'TRANSFER'
-                      ? <Money value={x.amount} currency={x.currency} />
+                      ? <Money value={x.amount} currency={x.currency} neutral />
                       : <Money value={signedAmount(x.type, x.netAmount)} currency={x.currency} signed flow />}
                   </td>
                 </tr>

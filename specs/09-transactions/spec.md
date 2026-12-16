@@ -133,7 +133,7 @@ Qualquer outra transição → `INVALID_STATE_TRANSITION`. `CANCELLED` e `REVERS
 | `statuses` | `[TransactionStatus!]` | IN; padrão: todos exceto CANCELLED |
 | `accountIds` | `[ID!]` | conta principal **ou** conta destino (transferências) |
 | `categoryIds` | `[ID!]` | inclui subcategorias |
-| `dateField` + `from`/`to` | `COMPETENCE` \| `DUE` \| `SETTLEMENT` + LocalDate | intervalo fechado |
+| `dateField` + `from`/`to` | `COMPETENCE` \| `DUE` \| `SETTLEMENT` \| `DATE` + LocalDate | intervalo fechado; `DATE` = liquidação ou, sem ela, vencimento (a data exibida e usada na ordenação da lista; inclui previstas). Padrão: `SETTLEMENT` |
 | `overdue` | Boolean | BR §5 |
 | `seriesId` | ID | |
 | `search` | String 2–100 | `ILIKE` em descrição (com índice trigram) |
