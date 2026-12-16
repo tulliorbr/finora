@@ -39,6 +39,12 @@ docker compose up -d --build        # postgres, api, web, aspire-dashboard
 | Aspire Dashboard (traces, métricas, logs) | http://localhost:18898 |
 | PostgreSQL | `127.0.0.1:5442` (usuário dono `finora`; a API usa `finora_app`, só DML) |
 
+Para ver o app com dados, crie a conta de demonstração (13 meses de histórico **simulado**, 5 contas, recorrências), feita inteiramente pela API pública:
+
+```bash
+node tools/demo/seed-demo.mjs      # depois entre em http://localhost:8088 com demo@finora.local / vitrine-orcamento-2026
+```
+
 O compose roda no ambiente **Local**, que libera HTTP sem TLS (`Security:AllowInsecureTransport`). Essa flag derruba a aplicação se for usada em Production.
 
 ### Desenvolvimento com hot reload
