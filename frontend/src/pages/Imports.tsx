@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import { DataState, Field, PageHeader } from '../components/ui';
+import { Select } from '../components/controls';
 import { AccountOptionsQuery } from '../features/queries';
 import { useWorkspace } from '../auth/session';
 import { uploadImport, ApiError } from '../lib/rest';
@@ -57,10 +58,7 @@ export default function Imports() {
           {uploadError && <p role="alert" className="alert alert--error span-2">{uploadError}</p>}
           <Field label="Arquivo CSV (até 5 MB)" htmlFor="imp-file"><input id="imp-file" ref={fileRef} type="file" accept=".csv,text/csv" /></Field>
           <Field label="Conta" htmlFor="imp-account">
-            <select id="imp-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {accountList.length !== 1 && <option value="">Selecione…</option>}
-              {accountList.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            <Select id="imp-account" value={accountId} onChange={setAccountId} options={accountList.map((a) => ({ value: a.id, label: a.name }))} />
           </Field>
           <div className="form-actions span-2"><button type="submit" disabled={busy}>{busy ? 'Enviando…' : 'Enviar'}</button></div>
         </form>

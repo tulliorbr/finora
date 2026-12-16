@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { ApolloClient, ApolloLink, InMemoryCache } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import { Observable } from 'rxjs';
@@ -62,4 +63,10 @@ export async function expectNoAxeViolations(container: Element) {
   });
   const summary = result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
   if (summary.length) throw new Error(`axe violations:\n${summary.join('\n')}`);
+}
+
+/** Picks an option in a custom Select (Radix listbox) identified by its label. */
+export async function chooseOption(user: UserEvent, label: string, option: string) {
+  await user.click(screen.getByLabelText(label));
+  await user.click(await screen.findByRole('option', { name: option }));
 }

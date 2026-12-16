@@ -2,7 +2,6 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { useAuth, WorkspaceProvider } from './auth/session';
 import { Layout } from './components/Layout';
-import { LoginPage, RegisterPage } from './pages/AuthPages';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Accounts = lazy(() => import('./pages/Accounts'));
@@ -16,8 +15,11 @@ const Imports = lazy(() => import('./pages/Imports'));
 const ImportDetail = lazy(() => import('./pages/ImportDetail'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AcceptInvite = lazy(() => import('./pages/AcceptInvite'));
+const Landing = lazy(() => import('./pages/Landing'));
+const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.RegisterPage })));
 
-const Loading = () => <div className="state" role="status">Carregando…</div>;
+const Loading = () => <div className="state state--page" role="status"><span className="spinner" aria-hidden="true" /> Carregando…</div>;
 
 export function App() {
   const { me, loading } = useAuth();
@@ -49,6 +51,7 @@ export function App() {
           </WorkspaceProvider>
         ) : (
           <Routes>
+            <Route path="/" element={<Landing />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="*" element={<Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />} />

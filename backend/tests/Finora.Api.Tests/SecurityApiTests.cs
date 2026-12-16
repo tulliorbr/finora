@@ -146,6 +146,22 @@ public class SecurityApiTests(ApiFactory factory)
     }
 
     [Fact]
+    [Trait("AC", "AC-016-13")]
+    public async Task Registration_rejects_a_password_without_the_required_composition_and_lists_what_is_missing()
+    {
+        var anon = new ApiClient(factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true }));
+        var email = $"fraca.{Guid.NewGuid():N}@example.test";
+        var weak = await anon.PostJsonAsync("/api/auth/register", new { displayName = "Fraca", email, password = "somente minusculas longas" });
+        Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
+        var body = JsonNode.Parse(await weak.Content.ReadAsStringAsync())!;
+        var messages = body["errors"]!["password"]!.AsArray().Select(m => m!.GetValue<string>()).ToList();
+        Assert.Equal(["Inclua pelo menos uma letra maiúscula.", "Inclua pelo menos um número.", "Inclua pelo menos um símbolo (por exemplo ! @ # $ %)."], messages);
+
+        var strong = await anon.PostJsonAsync("/api/auth/register", new { displayName = "Forte", email, password = "Orcamento-Mensal-2026!" });
+        Assert.Equal(HttpStatusCode.Accepted, strong.StatusCode);
+    }
+
+    [Fact]
     [Trait("AC", "AC-016-09")]
     public async Task Eleventh_login_from_the_same_ip_in_a_minute_is_429()
     {

@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import type { WorkspaceRole } from '../gql/graphql';
 import { DataState, Field, PageHeader } from '../components/ui';
+import { Select } from '../components/controls';
 import { payloadErrorMessage, type PayloadError } from '../features/queries';
 import { useAuth, useWorkspace } from '../auth/session';
 import { useToast } from '../components/toast';
@@ -76,9 +77,8 @@ export default function Settings() {
               <form className="form-grid" onSubmit={saveWorkspace}>
                 <Field label="Nome" htmlFor="ws-name"><input id="ws-name" disabled={!canManage} value={name ?? ws.name} onChange={(e) => setName(e.target.value)} /></Field>
                 <Field label="Fuso horário" htmlFor="ws-zone" hint="Define o que é “hoje” para vencimentos e liquidações.">
-                  <select id="ws-zone" disabled={!canManage} value={zone ?? ws.timeZone} onChange={(e) => setZone(e.target.value)}>
-                    {[...new Set([ws.timeZone, ...ZONES])].map((z) => <option key={z} value={z}>{z}</option>)}
-                  </select>
+                  <Select id="ws-zone" disabled={!canManage} value={zone ?? ws.timeZone} onChange={setZone}
+                    options={[...new Set([ws.timeZone, ...ZONES])].map((z) => ({ value: z, label: z.replaceAll('_', ' ') }))} />
                 </Field>
                 <p className="muted small span-2">Moeda: {ws.currency} (definida na criação do workspace).</p>
                 {canManage && <div className="form-actions span-2"><button type="submit" disabled={saving}>Salvar</button></div>}
@@ -99,12 +99,10 @@ export default function Settings() {
                           <td>{m.email ?? '—'}</td>
                           <td>
                             {editable ? (
-                              <select aria-label={`Papel de ${m.displayName}`} value={m.role} onChange={async (e) => {
-                                const r = await changeRole({ variables: { input: { membershipId: m.membershipId, role: e.target.value as WorkspaceRole } } });
+                              <Select ariaLabel={`Papel de ${m.displayName}`} value={m.role} onChange={async (v) => {
+                                const r = await changeRole({ variables: { input: { membershipId: m.membershipId, role: v as WorkspaceRole } } });
                                 report(r.data?.changeMemberRole.errors, 'Papel alterado.');
-                              }}>
-                                {ROLES.map((r) => <option key={r} value={r}>{t.role[r]}</option>)}
-                              </select>
+                              }} options={ROLES.map((r) => ({ value: r, label: t.role[r] }))} />
                             ) : t.role[m.role]}
                           </td>
                           <td>{formatDateTime(m.joinedAt)}</td>
@@ -127,11 +125,9 @@ export default function Settings() {
                 <div className="invite">
                   <h3>Convidar</h3>
                   <div className="filters">
-                    <label>Papel
-                      <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as WorkspaceRole)}>
-                        {ROLES.map((r) => <option key={r} value={r}>{t.role[r]}</option>)}
-                      </select>
-                    </label>
+                    <div className="filter"><label htmlFor="inv-role">Papel</label>
+                      <Select id="inv-role" value={inviteRole} onChange={(v) => setInviteRole(v as WorkspaceRole)} options={ROLES.map((r) => ({ value: r, label: t.role[r] }))} />
+                    </div>
                     <button type="button" onClick={() => void createInvite()} disabled={inviting}>Gerar link de convite</button>
                   </div>
                   {link && (

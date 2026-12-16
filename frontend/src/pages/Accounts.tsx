@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { graphql } from '../gql';
 import { DataState, Dialog, Field, Money, PageHeader } from '../components/ui';
+import { DatePicker, Select } from '../components/controls';
 import { useWorkspace } from '../auth/session';
 import { useToast } from '../components/toast';
 import { parseMoneyInput } from '../lib/money';
@@ -122,7 +123,7 @@ function AccountForm({ onDone }: { onDone: () => void }) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [create] = useMutation(CreateAccountMutation, { refetchQueries: 'active' });
   const today = todayIn(workspace.timeZone);
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, control, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(accountSchema),
     defaultValues: { name: '', type: 'CHECKING' as const, initialBalance: '', openingDate: today },
   });
@@ -144,12 +145,16 @@ function AccountForm({ onDone }: { onDone: () => void }) {
       {serverError && <p role="alert" className="alert alert--error span-2">{serverError}</p>}
       <Field label="Nome" htmlFor="acc-name" error={errors.name?.message}><input id="acc-name" {...register('name')} placeholder="Conta Corrente" /></Field>
       <Field label="Tipo" htmlFor="acc-type">
-        <select id="acc-type" {...register('type')}>{ACCOUNT_TYPES.map((k) => <option key={k} value={k}>{t.accountType[k]}</option>)}</select>
+        <Controller control={control} name="type" render={({ field }) => (
+          <Select id="acc-type" value={field.value} onChange={field.onChange} options={ACCOUNT_TYPES.map((k) => ({ value: k, label: t.accountType[k] }))} />
+        )} />
       </Field>
       <Field label="Saldo inicial" htmlFor="acc-balance" error={errors.initialBalance?.message} hint="Saldo na data de abertura. Cartão: use valor negativo para fatura em aberto.">
         <input id="acc-balance" inputMode="decimal" {...register('initialBalance')} placeholder="0,00" />
       </Field>
-      <Field label="Data de abertura" htmlFor="acc-date" error={errors.openingDate?.message}><input id="acc-date" type="date" max={today} {...register('openingDate')} /></Field>
+      <Field label="Data de abertura" htmlFor="acc-date" error={errors.openingDate?.message}><Controller control={control} name="openingDate" render={({ field }) => (
+        <DatePicker id="acc-date" max={today} value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.openingDate} />
+      )} /></Field>
       <div className="form-actions span-2">
         <button type="button" className="secondary" onClick={onDone}>{t.common.cancel}</button>
         <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Salvando…' : 'Criar conta'}</button>

@@ -24,7 +24,7 @@ Autenticar usuários, isolar dados por workspace e autorizar cada operação por
 
 ## 3. Regras de autenticação
 
-- **BR-016-01** ASP.NET Core Identity; e-mail normalizado é único. Senha: 12–128 caracteres, sem regras de composição, rejeitada se estiver numa lista local de senhas comuns (top 100k) ou contiver o e-mail.
+- **BR-016-01** ASP.NET Core Identity; e-mail normalizado é único. Senha: 12–128 caracteres com pelo menos uma letra maiúscula, uma minúscula, um número e um símbolo (espaço não conta como símbolo); rejeitada se estiver numa lista local de senhas comuns ou contiver a parte local do e-mail. O cadastro exige confirmação da senha (verificada no cliente) e mostra os requisitos atendidos em tempo real. *Revisado em 2026-12-16 a pedido do responsável: a versão anterior seguia o NIST 800-63B (sem regras de composição); ver D-17.*
 - **BR-016-02** Bloqueio após 5 falhas consecutivas por 15 min; mensagens de erro genéricas ("e-mail ou senha inválidos") — sem enumeração de usuários, inclusive no cadastro (resposta idêntica para e-mail já existente, com tempo constante aproximado).
 - **BR-016-03** Sessão por cookie `HttpOnly`, `Secure`, `SameSite=Lax`, nome com prefixo `__Host-`; expiração deslizante 8 h; "manter conectado" = 14 dias absoluto. Logout invalida a sessão (security stamp).
 - **BR-016-04** Proteção CSRF: endpoints REST que mudam estado exigem token antiforgery; `/graphql` aceita apenas `POST` com `Content-Type: application/json` e cabeçalho `GraphQL-Preflight`/`X-Requested-With` (força preflight CORS); CORS com origem explícita do frontend e `credentials`.
@@ -109,6 +109,7 @@ type Mutation {
 - **AC-016-10** Query com profundidade 11 ou custo acima do limite → erro antes da execução; operação não persistida em produção → rejeitada.
 - **AC-016-11** Nenhum log da suíte de integração contém senha, cookie, valor monetário de teste conhecido ou e-mail (teste de varredura de logs capturados).
 - **AC-016-12** `POST /graphql` sem cabeçalho de preflight ou com `Content-Type: text/plain` → rejeitado (CSRF).
+- **AC-016-13** Cadastro com senha sem maiúscula, minúscula, número ou símbolo → 400 com a lista do que falta; a tela de cadastro bloqueia o envio enquanto algum requisito não for atendido ou a confirmação não coincidir.
 
 ## 9. Testes
 

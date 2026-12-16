@@ -4,6 +4,8 @@ import { useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import type { TransactionStatus, TransactionType } from '../gql/graphql';
 import { DataState, Money, PageHeader, StatusBadge } from '../components/ui';
+import { DatePicker, Select } from '../components/controls';
+import { Search } from 'lucide-react';
 import { TransactionForm } from '../features/TransactionForm';
 import { AccountOptionsQuery } from '../features/queries';
 import { useWorkspace } from '../auth/session';
@@ -79,24 +81,20 @@ export default function Transactions() {
         <button type="button" className="secondary" onClick={() => void exportCsv()}>Exportar CSV</button>
       </>} />
       <form className="filters" role="search" onSubmit={(e) => e.preventDefault()} aria-label="Filtros de movimentações">
-        <label>Buscar <input type="search" defaultValue={search} onChange={(e) => set('q', e.target.value)} placeholder="Descrição ou observação" /></label>
-        <label>Tipo
-          <select value={type ?? ''} onChange={(e) => set('type', e.target.value)}>
-            <option value="">Todos</option>{(['INCOME', 'EXPENSE', 'TRANSFER'] as const).map((k) => <option key={k} value={k}>{t.type[k]}</option>)}
-          </select>
-        </label>
-        <label>Situação
-          <select value={status ?? ''} onChange={(e) => set('status', e.target.value)}>
-            <option value="">Todas</option>{(['PLANNED', 'SETTLED', 'PARTIALLY_REVERSED', 'REVERSED', 'CANCELLED'] as const).map((k) => <option key={k} value={k}>{t.status[k]}</option>)}
-          </select>
-        </label>
-        <label>Conta
-          <select value={accountId ?? ''} onChange={(e) => set('account', e.target.value)}>
-            <option value="">Todas</option>{nodesOf(accounts.data?.accounts).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-        <label>De <input type="date" value={from} onChange={(e) => set('from', e.target.value)} /></label>
-        <label>Até <input type="date" value={to} onChange={(e) => set('to', e.target.value || 'all')} /></label>
+        <div className="filter filter--search"><label htmlFor="tx-q">Buscar</label>
+          <div className="input-icon"><Search size={16} aria-hidden="true" /><input id="tx-q" type="search" defaultValue={search} onChange={(e) => set('q', e.target.value)} placeholder="Descrição ou observação" /></div>
+        </div>
+        <div className="filter"><label htmlFor="tx-type">Tipo</label>
+          <Select id="tx-type" value={type ?? ''} onChange={(v) => set('type', v)} options={[{ value: '', label: 'Todos' }, ...(['INCOME', 'EXPENSE', 'TRANSFER'] as const).map((k) => ({ value: k, label: t.type[k] }))]} />
+        </div>
+        <div className="filter"><label htmlFor="tx-status">Situação</label>
+          <Select id="tx-status" value={status ?? ''} onChange={(v) => set('status', v)} options={[{ value: '', label: 'Todas' }, ...(['PLANNED', 'SETTLED', 'PARTIALLY_REVERSED', 'REVERSED', 'CANCELLED'] as const).map((k) => ({ value: k, label: t.status[k] }))]} />
+        </div>
+        <div className="filter"><label htmlFor="tx-acc">Conta</label>
+          <Select id="tx-acc" value={accountId ?? ''} onChange={(v) => set('account', v)} options={[{ value: '', label: 'Todas' }, ...nodesOf(accounts.data?.accounts).map((a) => ({ value: a.id, label: a.name }))]} />
+        </div>
+        <div className="filter"><label htmlFor="tx-from">De</label><DatePicker id="tx-from" value={from} onChange={(v) => set('from', v)} /></div>
+        <div className="filter"><label htmlFor="tx-to">Até</label><DatePicker id="tx-to" value={to} onChange={(v) => set('to', v || 'all')} /></div>
         <label className="checkbox"><input type="checkbox" checked={overdue} onChange={(e) => set('overdue', e.target.checked ? '1' : '')} /> Só vencidas</label>
       </form>
       {usesDefaultTo && (

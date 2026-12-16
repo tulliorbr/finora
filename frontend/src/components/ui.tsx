@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
+import * as RD from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
 import { formatMoney, sign, type DecimalString } from '../lib/money';
 import { t, type StatusKey } from '../i18n/pt-BR';
 import { errorCode, errorMessage } from '../apollo/client';
@@ -53,28 +55,24 @@ export function DataState({ loading, error, empty, onRetry, children, emptyText 
   return <>{children}</>;
 }
 
-/** Native <dialog> — focus trapping and Esc handled by the browser. */
-export function Dialog({ open, title, onClose, children, wide = false }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (open && !el.open) el.showModal?.();
-    if (!open && el.open) el.close?.();
-  }, [open]);
+/** Modal dialog (Radix): focus trap, Esc and outside click close it, and nested popovers/listboxes stack correctly. */
+export function Dialog({ open, title, onClose, children, wide = false, description }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; description?: string }) {
   return (
-    <dialog ref={ref} className={`dialog ${wide ? 'dialog--wide' : ''}`} aria-labelledby={titleId} onClose={onClose} onCancel={onClose}>
-      {open && (
-        <>
+    <RD.Root open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <RD.Portal>
+        <RD.Overlay className="dialog__overlay" />
+        <RD.Content className={`dialog ${wide ? 'dialog--wide' : ''}`} {...(description ? {} : { 'aria-describedby': undefined })}>
           <header className="dialog__header">
-            <h2 id={titleId}>{title}</h2>
-            <button type="button" className="icon-button" onClick={onClose} aria-label={t.common.close}>✕</button>
+            <RD.Title asChild><h2>{title}</h2></RD.Title>
+            <RD.Close asChild>
+              <button type="button" className="icon-button" aria-label={t.common.close}><X size={18} aria-hidden="true" /></button>
+            </RD.Close>
           </header>
+          {description && <RD.Description className="muted small dialog__description">{description}</RD.Description>}
           <div className="dialog__body">{children}</div>
-        </>
-      )}
-    </dialog>
+        </RD.Content>
+      </RD.Portal>
+    </RD.Root>
   );
 }
 

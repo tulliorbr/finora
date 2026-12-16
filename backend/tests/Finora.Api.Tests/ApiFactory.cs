@@ -72,7 +72,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         var client = CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
         var api = new ApiClient(client);
         var email = $"{name.ToLowerInvariant()}.{Guid.NewGuid():N}@example.test";
-        var password = "uma senha longa e segura " + Guid.NewGuid().ToString("N")[..6];
+        var password = "Uma-Senha-Longa-9" + Guid.NewGuid().ToString("N")[..6]; // BR-016-01: upper, lower, digit, symbol
         (await api.PostJsonAsync("/api/auth/register", new { displayName = name, email, password })).EnsureSuccessStatusCode();
         (await api.PostJsonAsync("/api/auth/login", new { email, password })).EnsureSuccessStatusCode();
         await api.RefreshCsrfAsync(); // token is bound to the authenticated identity

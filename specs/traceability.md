@@ -3,13 +3,13 @@
 Gerada no M13 a partir das specs (critérios definidos), dos testes (`[Trait("AC", …)]`, nomes `AC_xxx_yy` e títulos do Playwright) e das tarefas do `plan.md`.
 Status: **Concluído** (teste automatizado verde) · **Parcial** (teste cobre parte do critério) · **Manual** (verificado por medição/inspeção, sem teste automatizado) · **Sem teste**.
 
-Resumo: 132 critérios — Concluído: 122, Sem teste: 4, Parcial: 3, Manual: 3.
+Resumo: 133 critérios — Concluído: 123, Sem teste: 4, Parcial: 3, Manual: 3.
 
 ## 1. Requisitos
 
 | Requisito | Spec | Critérios | Tarefa(s) | Implementação | Status |
 |---|---|---|---|---|---|
-| FR-IAM-01 | 016 | AC-016-01 | T-030 | `AuthEndpoints`, `WorkspaceService` | Concluído |
+| FR-IAM-01 | 016 | AC-016-01, 13 | T-030 | `AuthEndpoints`, `PasswordPolicy`, `WorkspaceService` | Concluído |
 | FR-IAM-02 | 016 | AC-016-02, 09, 12 | T-030, T-034 | `AuthEndpoints`, `RateLimits` | Concluído |
 | FR-IAM-03..04 | 016 | AC-016-04 | T-031, T-032 | `RequestContextMiddleware`, `Authz` | Concluído |
 | FR-IAM-05 | 016 | AC-016-05, 06, 07 | T-033 | `WorkspaceService` (convites/membros) | Concluído |
@@ -223,6 +223,7 @@ Detalhe das lacunas por critério na seção 2. Requisito "Concluído com lacuna
 | AC-016-10 | Query com profundidade 11 ou custo acima do limite → erro antes da execução; operação não … | `SecurityApiTests.cs::Depth_and_cost_limits_reject_before_execution` | Concluído |
 | AC-016-11 | Nenhum log da suíte de integração contém senha, cookie, valor monetário de teste conhecido… | `LogScanTests.cs::Logs_contain_no_secrets_personal_data_or_amounts` | Concluído |
 | AC-016-12 | `POST /graphql` sem cabeçalho de preflight ou com `Content-Type: text/plain` → rejeitado (… | `GraphQLApiTests.cs::GraphQL_without_preflight_header_is_rejected` | Concluído |
+| AC-016-13 | Cadastro com senha sem maiúscula, minúscula, número ou símbolo → 400 com a lista do que falta… | `PasswordPolicyTests.cs::Validates_each_requirement`, `SecurityApiTests.cs::Registration_rejects_a_password_without_the_required_composition…`, `auth.test.tsx`, E2E AC-001-01 | Concluído |
 
 ### SPEC-017
 

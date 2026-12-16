@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@apollo/client/react';
@@ -7,6 +7,8 @@ import { graphql } from '../gql';
 import { AccountOptionsQuery, CategoryOptionsQuery, payloadErrorMessage, type PayloadError } from './queries';
 import { CategorySelect } from './CategorySelect';
 import { Dialog, Field } from '../components/ui';
+import { DatePicker, Select } from '../components/controls';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useToast } from '../components/toast';
 import { useWorkspace } from '../auth/session';
 import { parseMoneyInput, compare } from '../lib/money';
@@ -213,7 +215,7 @@ function TransactionFormBody({ onDone, defaultType, defaultAccountId }: { onDone
   return (
     <form onSubmit={onSubmit} noValidate className="form-grid">
       {serverError && <p role="alert" className="alert alert--error span-2">{serverError}</p>}
-      <fieldset className="segmented span-2">
+      <fieldset className="segmented segmented--type span-2">
         <legend>Tipo</legend>
         {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map((k) => (
           <label key={k}><input type="radio" value={k} {...register('type')} /> {t.type[k]}</label>
@@ -231,30 +233,36 @@ function TransactionFormBody({ onDone, defaultType, defaultAccountId }: { onDone
         <input id="tx-desc" {...register('description')} aria-invalid={!!errors.description} />
       </Field>
       <Field label={type === 'TRANSFER' ? 'Conta de origem' : 'Conta'} htmlFor="tx-account" error={errors.accountId?.message}>
-        <select id="tx-account" {...register('accountId')} aria-invalid={!!errors.accountId}>
-          <option value="">Selecione…</option>
-          {accountList.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        <Controller control={control} name="accountId" render={({ field }) => (
+          <Select id="tx-account" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.accountId}
+            options={accountList.map((a) => ({ value: a.id, label: a.name }))} />
+        )} />
       </Field>
       {type === 'TRANSFER' ? (
         <Field label="Conta de destino" htmlFor="tx-dest" error={errors.destinationAccountId?.message}>
-          <select id="tx-dest" {...register('destinationAccountId')} aria-invalid={!!errors.destinationAccountId}>
-            <option value="">Selecione…</option>
-            {accountList.filter((a) => a.id !== accountId).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          <Controller control={control} name="destinationAccountId" render={({ field }) => (
+            <Select id="tx-dest" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.destinationAccountId}
+              options={accountList.filter((a) => a.id !== accountId).map((a) => ({ value: a.id, label: a.name }))} />
+          )} />
         </Field>
       ) : (
         <Field label="Categoria" htmlFor="tx-category" error={errors.categoryId?.message}>
-          <CategorySelect id="tx-category" categories={categories.data?.categories ?? []} kind={categoryKind} {...register('categoryId')} aria-invalid={!!errors.categoryId} />
+          <Controller control={control} name="categoryId" render={({ field }) => (
+            <CategorySelect id="tx-category" categories={categories.data?.categories ?? []} kind={categoryKind} value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.categoryId} />
+          )} />
         </Field>
       )}
       {status === 'SETTLED' ? (
         <Field label={type === 'INCOME' ? 'Data do recebimento' : type === 'TRANSFER' ? 'Data da transferência' : 'Data do pagamento'} htmlFor="tx-settle" error={errors.settlementDate?.message}>
-          <input id="tx-settle" type="date" max={today} {...register('settlementDate')} />
+          <Controller control={control} name="settlementDate" render={({ field }) => (
+            <DatePicker id="tx-settle" max={today} value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.settlementDate} clearable={false} />
+          )} />
         </Field>
       ) : (
         <Field label="Vencimento" htmlFor="tx-due" error={errors.dueDate?.message}>
-          <input id="tx-due" type="date" {...register('dueDate')} />
+          <Controller control={control} name="dueDate" render={({ field }) => (
+            <DatePicker id="tx-due" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.dueDate} clearable={false} />
+          )} />
         </Field>
       )}
       {goesNegative && <p className="alert alert--warn span-2" role="status">Atenção: o saldo da conta de origem ficará negativo.</p>}
@@ -265,17 +273,19 @@ function TransactionFormBody({ onDone, defaultType, defaultAccountId }: { onDone
           {repeat && (
             <div className="form-grid nested">
               <Field label="Frequência" htmlFor="tx-freq">
-                <select id="tx-freq" {...register('frequency')}>
-                  <option value="WEEKLY">Semanal</option><option value="MONTHLY">Mensal</option><option value="YEARLY">Anual</option>
-                </select>
+                <Controller control={control} name="frequency" render={({ field }) => (
+                  <Select id="tx-freq" value={field.value} onChange={field.onChange}
+                    options={[{ value: 'WEEKLY', label: 'Semanal' }, { value: 'MONTHLY', label: 'Mensal' }, { value: 'YEARLY', label: 'Anual' }]} />
+                )} />
               </Field>
               <Field label="A cada" htmlFor="tx-interval"><input id="tx-interval" type="number" min={1} max={12} {...register('interval')} /></Field>
               <Field label="Término" htmlFor="tx-end">
-                <select id="tx-end" {...register('endType')}>
-                  <option value="NEVER">Sem término</option><option value="UNTIL_DATE">Até uma data</option><option value="COUNT">Após N ocorrências</option>
-                </select>
+                <Controller control={control} name="endType" render={({ field }) => (
+                  <Select id="tx-end" value={field.value} onChange={field.onChange}
+                    options={[{ value: 'NEVER', label: 'Sem término' }, { value: 'UNTIL_DATE', label: 'Até uma data' }, { value: 'COUNT', label: 'Após N ocorrências' }]} />
+                )} />
               </Field>
-              {endType === 'UNTIL_DATE' && <Field label="Até" htmlFor="tx-until" error={errors.untilDate?.message}><input id="tx-until" type="date" {...register('untilDate')} /></Field>}
+              {endType === 'UNTIL_DATE' && <Field label="Até" htmlFor="tx-until" error={errors.untilDate?.message}><Controller control={control} name="untilDate" render={({ field }) => <DatePicker id="tx-until" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} invalid={!!errors.untilDate} />} /></Field>}
               {endType === 'COUNT' && <Field label="Ocorrências" htmlFor="tx-count"><input id="tx-count" type="number" min={1} max={120} {...register('occurrenceCount')} /></Field>}
             </div>
           )}
@@ -283,12 +293,12 @@ function TransactionFormBody({ onDone, defaultType, defaultAccountId }: { onDone
       )}
 
       <button type="button" className="link-button span-2 left" aria-expanded={advanced} onClick={() => setAdvanced((x) => !x)}>
-        {advanced ? '▾' : '▸'} Opções avançadas
+        {advanced ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />} Opções avançadas
       </button>
       {advanced && (
         <>
           <Field label="Competência" htmlFor="tx-comp" hint="Mês a que o fato pertence (padrão: a data acima).">
-            <input id="tx-comp" type="date" {...register('competenceDate')} />
+            <Controller control={control} name="competenceDate" render={({ field }) => <DatePicker id="tx-comp" value={field.value ?? ''} onChange={field.onChange} onBlur={field.onBlur} />} />
           </Field>
           <Field label="Observações" htmlFor="tx-notes"><textarea id="tx-notes" rows={2} {...register('notes')} /></Field>
         </>

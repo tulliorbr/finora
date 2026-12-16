@@ -16,7 +16,8 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | `6eaec89` | M12 | desempenho, observabilidade, segurança |
 | `1ccc41f` | M13 | README, deploy, CI, rastreabilidade |
 | `6963580` | pós-entrega | conta de demonstração (`tools/demo/seed-demo.mjs`) |
-| (este) | pós-entrega | ajustes de vitrine vistos na revisão visual |
+| `b85f883` | pós-entrega | ajustes de vitrine vistos na revisão visual |
+| (este) | pós-entrega | novo visual, página inicial pública, controles próprios (ADR-0013) e senha forte (D-17) |
 
 ## 2. Desvios da spec/plano
 
@@ -37,6 +38,7 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | D-13 | SPEC-019 papéis | `finora_migrator` + `finora_app` | compose: dono `finora` (migrations) + `finora_app` (runtime). Produção: `finora_migrator` + `finora_app` (`docs/deployment.md`) | os papéis só foram separados no M12, após a revisão de segurança |
 | D-14 | SPEC-014 confirmação | 1 transação de banco | continua sendo 1 transação, mas a gravação é feita em blocos de 5.000 (`SaveChanges` + limpeza do tracker) | 20 mil linhas estouravam 512 MB. A atomicidade é mantida e testada com falha após um bloco já gravado |
 | D-15 | Saldo numa data | Σ postings ≤ data | `BalanceReader`: projeção − Σ(postings > data) para datas de até 400 dias; soma direta para datas antigas | desempenho (NFR-PERF-03/05). Equivalência testada (`BalanceReaderTests`) |
+| D-17 | BR-016-01 | senha sem regras de composição (NIST 800-63B) | maiúscula, minúscula, número e símbolo obrigatórios, confirmação no cadastro e checklist ao vivo | decisão do responsável após a entrega (2026-12-16). O comprimento mínimo de 12 e a lista de senhas comuns continuam valendo |
 | D-16 | NFR-SEC-03 | auth 10 req/min por IP | o limite estrito vale para `register`/`login`; `me`, `antiforgery` e `logout` usam o limite geral | antes, recarregar o SPA consumia o limite de login (achado do M12) |
 
 ## 3. Bugs encontrados nas fases de teste e qualidade (e corrigidos)

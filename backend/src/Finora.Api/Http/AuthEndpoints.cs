@@ -20,15 +20,6 @@ public static class AuthEndpoints
 {
     public const string AntiforgeryHeader = "X-CSRF-TOKEN";
 
-    /// <summary>Small local deny-list; the production list (top 100k) is a documented follow-up (docs/execution-log.md).</summary>
-    private static readonly HashSet<string> CommonPasswords = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "123456789012", "1234567890123", "password1234", "senha1234567", "qwertyuiopas", "aaaaaaaaaaaa",
-        "111111111111", "000000000000", "abcdefghijkl", "iloveyou1234", "passwordpassword", "senhasenha12",
-        "123123123123", "abc123abc123", "qwerty123456", "admin1234567", "welcome12345", "letmein12345",
-        "brasil123456", "flamengo1234", "corinthians1", "palmeiras123", "mudar1234567", "trocar123456",
-    };
-
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         // NFR-SEC-03: the strict per-IP "auth" limit applies to credential endpoints (register/login) only;
@@ -76,13 +67,9 @@ public static class AuthEndpoints
             errors["email"] = ["E-mail inválido."];
         }
 
-        if (password.Length is < 12 or > 128)
+        if (PasswordPolicy.Validate(password, email) is { Count: > 0 } passwordErrors)
         {
-            errors["password"] = ["A senha deve ter entre 12 e 128 caracteres."];
-        }
-        else if (CommonPasswords.Contains(password) || (email.Length > 0 && password.Contains(email.Split('@')[0], StringComparison.OrdinalIgnoreCase)))
-        {
-            errors["password"] = ["Senha muito comum ou baseada no e-mail."];
+            errors["password"] = [.. passwordErrors];
         }
 
         if (errors.Count > 0)

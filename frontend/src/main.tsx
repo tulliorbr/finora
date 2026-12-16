@@ -5,6 +5,7 @@ import { apolloClient } from './apollo/client';
 import { AuthProvider } from './auth/session';
 import { ToastProvider } from './components/toast';
 import { App } from './App';
+import '@fontsource-variable/inter';
 import './styles.css';
 
 createRoot(document.getElementById('root')!).render(

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import { DataState, Money, PageHeader, StatusBadge } from '../components/ui';
+import { DatePicker } from '../components/controls';
 import { useWorkspace } from '../auth/session';
 import { addDays, formatDate, monthStart, todayIn } from '../lib/dates';
 import { downloadCsv } from '../lib/rest';
@@ -54,8 +55,8 @@ export default function AccountDetail() {
         </>}
       />
       <form className="filters" onSubmit={(e) => e.preventDefault()} aria-label="Período do extrato">
-        <label>De <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>Até <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+        <div className="filter"><label htmlFor="st-from">De</label><DatePicker id="st-from" value={from} max={to} onChange={(v) => v && setFrom(v)} clearable={false} /></div>
+        <div className="filter"><label htmlFor="st-to">Até</label><DatePicker id="st-to" value={to} min={from} onChange={(v) => v && setTo(v)} clearable={false} /></div>
         <label className="checkbox"><input type="checkbox" checked={includePlanned} onChange={(e) => setIncludePlanned(e.target.checked)} /> Incluir previstas</label>
       </form>
       <DataState loading={loading && !data} error={error} onRetry={() => void refetch()}>

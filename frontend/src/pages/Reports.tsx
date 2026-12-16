@@ -3,6 +3,7 @@ import { useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import type { Granularity, ReportRegime } from '../gql/graphql';
 import { DataState, Money, PageHeader } from '../components/ui';
+import { DatePicker, Select } from '../components/controls';
 import { BarList, GroupedColumns, StatTile } from '../components/charts';
 import { AccountOptionsQuery } from '../features/queries';
 import { useWorkspace } from '../auth/session';
@@ -66,19 +67,15 @@ export default function Reports() {
     <>
       <PageHeader title="Relatórios" subtitle={period} actions={<button type="button" className="secondary" onClick={() => void exportCsv()}>Exportar CSV</button>} />
       <form className="filters" onSubmit={(e) => e.preventDefault()} aria-label="Filtros do relatório">
-        <label>De <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>Até <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
-        <label>Regime
-          <select value={regime} onChange={(e) => setRegime(e.target.value as ReportRegime)}>
-            <option value="CASH">Caixa (data do pagamento)</option>
-            <option value="COMPETENCE">Competência (mês do fato)</option>
-          </select>
-        </label>
-        <label>Conta
-          <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Todas</option>{nodesOf(accounts.data?.accounts).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
+        <div className="filter"><label htmlFor="rp-from">De</label><DatePicker id="rp-from" value={from} max={to} onChange={(v) => v && setFrom(v)} clearable={false} /></div>
+        <div className="filter"><label htmlFor="rp-to">Até</label><DatePicker id="rp-to" value={to} min={from} onChange={(v) => v && setTo(v)} clearable={false} /></div>
+        <div className="filter"><label htmlFor="rp-regime">Regime</label>
+          <Select id="rp-regime" value={regime} onChange={(v) => setRegime(v as ReportRegime)}
+            options={[{ value: 'CASH', label: 'Caixa (data do pagamento)' }, { value: 'COMPETENCE', label: 'Competência (mês do fato)' }]} />
+        </div>
+        <div className="filter"><label htmlFor="rp-account">Conta</label>
+          <Select id="rp-account" value={accountId} onChange={setAccountId} options={[{ value: '', label: 'Todas' }, ...nodesOf(accounts.data?.accounts).map((a) => ({ value: a.id, label: a.name }))]} />
+        </div>
       </form>
       <div className="tabs" role="tablist" aria-label="Relatórios">
         {TABS.map(([k, label]) => (
@@ -130,11 +127,9 @@ function ResultTab({ tab, from, to, regime, accountIds }: { tab: 'result' | 'cat
       )}
       {r && tab === 'category' && (
         <>
-          <label className="inline">Nível
-            <select value={level} onChange={(e) => setLevel(e.target.value as 'ROOT' | 'LEAF')}>
-              <option value="ROOT">Categorias</option><option value="LEAF">Subcategorias</option>
-            </select>
-          </label>
+          <div className="inline"><label htmlFor="rp-level">Nível</label>
+            <Select id="rp-level" value={level} onChange={(v) => setLevel(v as 'ROOT' | 'LEAF')} options={[{ value: 'ROOT', label: 'Categorias' }, { value: 'LEAF', label: 'Subcategorias' }]} />
+          </div>
           <div className="grid-2">
             <BarList title="Despesas por categoria" currency={r.currency} items={r.byCategory.expenses.map((c) => ({ key: c.categoryId, label: c.name, amount: c.amount, percentage: c.percentage }))} />
             <BarList title="Receitas por categoria" currency={r.currency} items={r.byCategory.income.map((c) => ({ key: c.categoryId, label: c.name, amount: c.amount, percentage: c.percentage }))} />
@@ -154,11 +149,9 @@ function CashFlowTab({ from, to, accountIds }: { from: string; to: string; accou
   const c = data?.cashFlow;
   return (
     <>
-      <label className="inline">Agrupar por
-        <select value={granularity} onChange={(e) => setGranularity(e.target.value as Granularity)}>
-          <option value="DAY">Dia</option><option value="WEEK">Semana</option><option value="MONTH">Mês</option>
-        </select>
-      </label>
+      <div className="inline"><label htmlFor="rp-gran">Agrupar por</label>
+        <Select id="rp-gran" value={granularity} onChange={(v) => setGranularity(v as Granularity)} options={[{ value: 'DAY', label: 'Dia' }, { value: 'WEEK', label: 'Semana' }, { value: 'MONTH', label: 'Mês' }]} />
+      </div>
       <DataState loading={loading && !c} error={error} onRetry={() => void refetch()}>
         {c && (
           <>
@@ -219,8 +212,8 @@ function CompareTab({ from, to, regime, accountIds }: { from: string; to: string
     <>
       <form className="filters" onSubmit={(e) => e.preventDefault()} aria-label="Período base">
         <span>Comparar {formatDate(from)}–{formatDate(to)} (B) com:</span>
-        <label>De <input type="date" value={aFrom} onChange={(e) => setAFrom(e.target.value)} /></label>
-        <label>Até <input type="date" value={aTo} onChange={(e) => setATo(e.target.value)} /></label>
+        <div className="filter"><label htmlFor="cmp-from">De</label><DatePicker id="cmp-from" value={aFrom} max={aTo} onChange={(v) => v && setAFrom(v)} clearable={false} /></div>
+        <div className="filter"><label htmlFor="cmp-to">Até</label><DatePicker id="cmp-to" value={aTo} min={aFrom} onChange={(v) => v && setATo(v)} clearable={false} /></div>
       </form>
       <DataState loading={loading && !c} error={error} onRetry={() => void refetch()}>
         {c && (

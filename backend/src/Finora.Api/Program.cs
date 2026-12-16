@@ -64,11 +64,12 @@ builder.Services
     .AddIdentityCore<AppUser>(o =>
     {
         o.User.RequireUniqueEmail = true;
-        o.Password.RequiredLength = 12;
-        o.Password.RequireDigit = false;
-        o.Password.RequireLowercase = false;
-        o.Password.RequireUppercase = false;
-        o.Password.RequireNonAlphanumeric = false;
+        // BR-016-01: Identity enforces the same composition as PasswordPolicy (defense in depth).
+        o.Password.RequiredLength = PasswordPolicy.MinLength;
+        o.Password.RequireDigit = true;
+        o.Password.RequireLowercase = true;
+        o.Password.RequireUppercase = true;
+        o.Password.RequireNonAlphanumeric = true;
         o.Password.RequiredUniqueChars = 1;
         o.Lockout.MaxFailedAccessAttempts = 5;
         o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);

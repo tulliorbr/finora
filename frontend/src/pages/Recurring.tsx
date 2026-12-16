@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useMutation, useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import { DataState, Dialog, Field, Money, PageHeader } from '../components/ui';
+import { DatePicker } from '../components/controls';
 import { TransactionForm } from '../features/TransactionForm';
 import { payloadErrorMessage, type PayloadError } from '../features/queries';
 import { useWorkspace } from '../auth/session';
@@ -85,7 +86,7 @@ export default function Recurring() {
             if (!err) setEnding(null);
           }}>
             <Field label="Última data" htmlFor="end-date" hint="Ocorrências previstas depois desta data são canceladas; as efetivadas são mantidas.">
-              <input id="end-date" type="date" value={lastDate} onChange={(e) => setLastDate(e.target.value)} />
+              <DatePicker id="end-date" value={lastDate} onChange={setLastDate} clearable={false} />
             </Field>
             <div className="form-actions span-2">
               <button type="button" className="secondary" onClick={() => setEnding(null)}>Voltar</button>

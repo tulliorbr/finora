@@ -9,10 +9,10 @@ Plataforma de finanças pessoais e de pequenos negócios com **razão de partida
 | Pasta | Conteúdo |
 |---|---|
 | `specs/` | Specs SPEC-000..019, plano (`plan.md`) e matriz de rastreabilidade (`traceability.md`) |
-| `docs/adr/` | Decisões de arquitetura (ADR-0001..0012) |
+| `docs/adr/` | Decisões de arquitetura (ADR-0001..0013) |
 | `docs/` | Relatórios de [desempenho](docs/performance.md), [segurança](docs/security-review.md), [observabilidade](docs/observability.md), [implantação](docs/deployment.md) e [registro de execução / desvios](docs/execution-log.md) |
 | `backend/` | .NET 10: `Finora.Domain` → `Finora.Application` → `Finora.Infrastructure` → `Finora.Api`, mais testes (domínio, arquitetura, integração e API) |
-| `frontend/` | React 19 + TypeScript + Vite, Apollo Client, GraphQL Codegen, RHF + Zod, Vitest/RTL, Playwright |
+| `frontend/` | React 19 + TypeScript + Vite, Apollo Client, GraphQL Codegen, RHF + Zod, Radix UI, Vitest/RTL, Playwright |
 | `tools/` | `perf/` (k6 + seed do cenário de referência), `sandbox-bank/` (webhook assinado de banco simulado), `postgres/` (scripts de init) |
 | `deploy/` | Configuração da API no Fly.io e proxy same-origin do Cloudflare Pages |
 
@@ -42,7 +42,7 @@ docker compose up -d --build        # postgres, api, web, aspire-dashboard
 Para ver o app com dados, crie a conta de demonstração (13 meses de histórico **simulado**, 5 contas, recorrências), feita inteiramente pela API pública:
 
 ```bash
-node tools/demo/seed-demo.mjs      # depois entre em http://localhost:8088 com demo@finora.local / vitrine-orcamento-2026
+node tools/demo/seed-demo.mjs      # depois entre em http://localhost:8088 com demo@finora.dev / Vitrine@Orcamento2026
 ```
 
 O compose roda no ambiente **Local**, que libera HTTP sem TLS (`Security:AllowInsecureTransport`). Essa flag derruba a aplicação se for usada em Production.

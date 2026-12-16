@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import Transactions from './Transactions';
-import { addMonths, monthEnd, todayIn } from '../lib/dates';
+import { addMonths, formatDate, monthEnd, todayIn } from '../lib/dates';
 import { renderApp, workspaceFixture, type Handler } from '../test/render';
 
 // All data below is simulated.
@@ -20,7 +20,7 @@ describe('Transactions list range', () => {
     const expected = monthEnd(addMonths(todayIn(workspaceFixture.timeZone), 1));
     await waitFor(() => expect(lastFilter(calls)?.to).toBe(expected));
     expect(lastFilter(calls)?.dateField).toBe('DATE');
-    expect(screen.getByLabelText('Até')).toHaveValue(expected);
+    expect(screen.getByLabelText('Até')).toHaveValue(formatDate(expected));
 
     await user.click(screen.getByRole('button', { name: /Ver também as previstas/ }));
     await waitFor(() => expect(lastFilter(calls)?.to).toBeNull());

@@ -50,6 +50,7 @@ Workspace "grande" sintético (**dados simulados**): 20 contas, 150 categorias, 
 | NFR-UX-06 | Previstas visualmente distintas de efetivadas; vencidas destacadas. |
 | NFR-UX-07 | pt-BR com textos externalizados (preparado para i18n); datas `dd/MM/yyyy`, moeda `R$ 1.234,56`. |
 | NFR-UX-08 | Navegadores: duas últimas versões de Chrome, Edge, Firefox e Safari. |
+| NFR-UX-09 | Controles de formulário com aparência própria e consistente entre navegadores: lista suspensa, seletor de data (digitação `dd/mm/aaaa` + calendário pt-BR), modal e menus acessíveis por teclado e leitor de tela (ADR-0013). Página inicial pública apresenta o produto antes do login. |
 
 ## 5. Operação (NFR-OPS)
 

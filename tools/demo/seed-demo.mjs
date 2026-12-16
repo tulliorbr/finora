@@ -11,8 +11,8 @@ import { parseArgs } from 'node:util';
 const { values: opt } = parseArgs({
   options: {
     url: { type: 'string', default: process.env.FINORA_URL ?? 'http://localhost:8088' },
-    email: { type: 'string', default: 'demo@finora.local' },
-    password: { type: 'string', default: 'vitrine-orcamento-2026' },
+    email: { type: 'string', default: 'demo@finora.dev' },
+    password: { type: 'string', default: 'Vitrine@Orcamento2026' },
     months: { type: 'string', default: '12' },
   },
 });

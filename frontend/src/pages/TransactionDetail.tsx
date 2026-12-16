@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import type { TransactionDetailQuery } from '../gql/graphql';
 import { DataState, Dialog, Field, Money, PageHeader, StatusBadge } from '../components/ui';
+import { DatePicker, Select } from '../components/controls';
 import { useWorkspace } from '../auth/session';
 import { useToast } from '../components/toast';
 import { AccountOptionsQuery, CategoryOptionsQuery, payloadErrorMessage, type PayloadError } from '../features/queries';
@@ -169,15 +170,13 @@ function SettleForm({ tx, onDone }: { tx: Tx; onDone: () => void }) {
   return (
     <form className="form-grid" noValidate onSubmit={submit}>
       {error && <p role="alert" className="alert alert--error span-2">{error}</p>}
-      <Field label="Data do pagamento" htmlFor="st-date"><input id="st-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+      <Field label="Data do pagamento" htmlFor="st-date"><DatePicker id="st-date" max={today} value={date} onChange={setDate} clearable={false} /></Field>
       <Field label="Valor pago" htmlFor="st-amount" error={parsed.ok ? undefined : parsed.error} hint="Pode ser diferente do previsto (juros, desconto).">
         <input id="st-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
       {tx.type !== 'TRANSFER' && (
         <Field label="Conta" htmlFor="st-account">
-          <select id="st-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {nodesOf(accounts.data?.accounts).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          <Select id="st-account" value={accountId} onChange={setAccountId} options={nodesOf(accounts.data?.accounts).map((a) => ({ value: a.id, label: a.name }))} />
         </Field>
       )}
       <div className="form-actions span-2">
@@ -277,23 +276,21 @@ function CorrectForm({ tx, onDone }: { tx: Tx; onDone: () => void }) {
         <Field label="Valor a estornar" htmlFor="rv-amount" error={parsed.ok ? undefined : parsed.error} hint={`Máximo: ${toInputValue(tx.netAmount)}`}>
           <input id="rv-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Data do estorno" htmlFor="rv-date"><input id="rv-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Data do estorno" htmlFor="rv-date"><DatePicker id="rv-date" max={today} value={date} onChange={setDate} clearable={false} /></Field>
       </>}
       {kind === 'adjust' && <>
         <p className="alert alert--warn span-2">Se a data mudar, o ajuste altera relatórios de períodos já fechados.</p>
         <Field label="Valor correto" htmlFor="aj-amount" error={parsed.ok ? undefined : parsed.error}>
           <input id="aj-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Data correta" htmlFor="aj-date"><input id="aj-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+        <Field label="Data correta" htmlFor="aj-date"><DatePicker id="aj-date" max={today} value={date} onChange={setDate} clearable={false} /></Field>
         <Field label="Conta correta" htmlFor="aj-account">
-          <select id="aj-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {nodesOf(accounts.data?.accounts).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
+          <Select id="aj-account" value={accountId} onChange={setAccountId} options={nodesOf(accounts.data?.accounts).map((a) => ({ value: a.id, label: a.name }))} />
         </Field>
       </>}
       {kind === 'reclassify' && (
         <Field label="Nova categoria" htmlFor="rc-cat">
-          <CategorySelect id="rc-cat" categories={categories.data?.categories ?? []} kind={tx.category?.kind ?? 'EXPENSE'} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} />
+          <CategorySelect id="rc-cat" categories={categories.data?.categories ?? []} kind={tx.category?.kind ?? 'EXPENSE'} value={categoryId} onChange={setCategoryId} />
         </Field>
       )}
       <Field label={kind === 'reclassify' ? 'Motivo (opcional)' : 'Motivo'} htmlFor="cr-reason">
@@ -342,10 +339,10 @@ function EditForm({ tx, onDone }: { tx: Tx; onDone: () => void }) {
         <Field label="Valor" htmlFor="ed-amount" error={parsed.ok ? undefined : parsed.error}>
           <input id="ed-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
-        <Field label="Vencimento" htmlFor="ed-due"><input id="ed-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></Field>
+        <Field label="Vencimento" htmlFor="ed-due"><DatePicker id="ed-due" value={dueDate} onChange={setDueDate} clearable={false} /></Field>
         {tx.type !== 'TRANSFER' && (
           <Field label="Categoria" htmlFor="ed-cat">
-            <CategorySelect id="ed-cat" categories={categories.data?.categories ?? []} kind={tx.category?.kind ?? 'EXPENSE'} value={categoryId} onChange={(e) => setCategoryId(e.target.value)} />
+            <CategorySelect id="ed-cat" categories={categories.data?.categories ?? []} kind={tx.category?.kind ?? 'EXPENSE'} value={categoryId} onChange={setCategoryId} />
           </Field>
         )}
         {tx.series && (

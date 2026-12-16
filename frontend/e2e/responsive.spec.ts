@@ -8,6 +8,8 @@ test('dashboard and transactions are usable on mobile without horizontal page sc
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await expectAccessible(page);
+  await page.getByRole('button', { name: 'Abrir menu' }).click(); // navigation lives in a drawer on phones
+  await expectAccessible(page);
   await page.getByRole('link', { name: 'Movimentações' }).click();
   await expect(page.getByRole('heading', { name: 'Movimentações' })).toBeVisible();
 });

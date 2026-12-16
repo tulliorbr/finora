@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { balanceOf, createAccount, expect, expectAccessible, fillTransaction, test } from './fixtures';
+import { balanceOf, choose, createAccount, expect, expectAccessible, fillTransaction, test } from './fixtures';
 
 // All names, values and files used here are simulated.
 const todayBr = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -11,12 +11,19 @@ test.describe('SPEC-001 jornadas', () => {
     const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL });
     const page = await ctx.newPage();
     await page.goto('/');
-    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Seu dinheiro organizado'); // public home
     await expectAccessible(page);
-    await page.getByRole('link', { name: 'Criar conta' }).click();
+    await page.getByRole('link', { name: 'Criar conta', exact: true }).click();
     await page.getByLabel('Nome').fill('Pessoa Simulada');
     await page.getByLabel('E-mail').fill(`j1-${Date.now()}@exemplo.test`);
-    await page.getByLabel('Senha').fill('uma frase longa e simulada');
+    await page.getByLabel('Senha', { exact: true }).fill('frase longa simulada');
+    await page.getByLabel('Confirmar senha').fill('frase longa simulada');
+    await page.getByRole('button', { name: 'Criar conta' }).click();
+    // BR-016-01: composition rules are checked before anything is sent.
+    await expect(page.getByText(/A senha ainda precisa de: uma letra maiúscula, um número, um símbolo/)).toBeVisible();
+    await expectAccessible(page);
+    await page.getByLabel('Senha', { exact: true }).fill('Frase-Longa-Simulada-2026');
+    await page.getByLabel('Confirmar senha').fill('Frase-Longa-Simulada-2026');
     await page.getByRole('button', { name: 'Criar conta' }).click();
 
     await expect(page.getByText('Bem-vindo!')).toBeVisible();
@@ -76,8 +83,8 @@ test.describe('SPEC-001 jornadas', () => {
     await page.goto('/transactions');
     await page.getByRole('button', { name: '+ Nova movimentação' }).click();
     const dialog = await fillTransaction(page, { type: 'Transferência', amount: '300,00' });
-    await dialog.getByLabel('Conta de origem').selectOption({ label: 'Corrente' });
-    await dialog.getByLabel('Conta de destino').selectOption({ label: 'Poupança' });
+    await choose(dialog, 'Conta de origem', 'Corrente');
+    await choose(dialog, 'Conta de destino', 'Poupança');
     await dialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Transferência registrada.')).toBeVisible();
 
@@ -162,9 +169,9 @@ test.describe('SPEC-001 jornadas', () => {
     await expect(page.getByText(/separador “;”/)).toBeVisible();
 
     await page.getByLabel('Colunas separadas de crédito e débito').check();
-    await page.getByLabel('Coluna de crédito (entradas)').selectOption({ label: 'Crédito' });
-    await page.getByLabel('Coluna de débito (saídas)').selectOption({ label: 'Débito' });
-    await page.getByLabel('Coluna da descrição').selectOption({ label: 'Descrição' });
+    await choose(page, 'Coluna de crédito (entradas)', 'Crédito');
+    await choose(page, 'Coluna de débito (saídas)', 'Débito');
+    await choose(page, 'Coluna da descrição', 'Descrição');
     await page.getByRole('button', { name: 'Validar linhas' }).click();
 
     await expect(page.getByRole('tab', { name: /^Novas \(\d+\)/ })).toBeVisible({ timeout: 20_000 });

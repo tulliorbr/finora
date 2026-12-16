@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TransactionForm } from './TransactionForm';
-import { expectNoAxeViolations, renderApp, type Handler } from '../test/render';
+import { chooseOption, expectNoAxeViolations, renderApp, type Handler } from '../test/render';
 
 const ACCOUNT = { __typename: 'FinancialAccount', id: 'a1', name: 'Conta Corrente', type: 'CHECKING', currency: 'BRL', currentBalance: '100.00', version: 1 };
 const CATEGORIES = [
@@ -20,21 +20,24 @@ const created = (status = 'SETTLED') => ({
   createTransaction: { __typename: 'CreateTransactionPayload', errors: null, transaction: { __typename: 'Transaction', id: 't1', status, amount: '12.34', version: 1, type: 'EXPENSE' } },
 });
 
+// The only account is preselected once options load.
+const accountLoaded = () => waitFor(() => expect(screen.getByLabelText(/^Conta( de origem)?$/)).toHaveTextContent('Conta Corrente'));
+
 async function fill(user: ReturnType<typeof userEvent.setup>, amount = '12,34') {
-  await screen.findByRole('option', { name: 'Conta Corrente' });
+  await accountLoaded();
   await user.type(screen.getByLabelText('Valor'), amount);
   await user.type(screen.getByLabelText('Descrição'), 'Padaria simulada');
-  await user.selectOptions(screen.getByLabelText('Categoria'), 'c2');
+  await chooseOption(user, 'Categoria', 'Mercado');
 }
 
 describe('TransactionForm', () => {
   it('is accessible and validates money with more than two decimals (UI-03)', async () => {
     const user = userEvent.setup();
-    const { container } = renderApp(<TransactionForm open onClose={() => {}} />, { handlers: base });
+    renderApp(<TransactionForm open onClose={() => {}} />, { handlers: base });
     await fill(user, '10,005');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('Use no máximo 2 casas decimais.')).toBeInTheDocument();
-    await expectNoAxeViolations(container);
+    await expectNoAxeViolations(document.body); // the dialog is portaled to <body>
   });
 
   it('sends the decimal as a string and a single mutation on double click (AC-001-08)', async () => {
@@ -101,7 +104,7 @@ describe('TransactionForm', () => {
   it('warns without blocking when the transfer source goes negative (J5)', async () => {
     const user = userEvent.setup();
     renderApp(<TransactionForm open onClose={() => {}} defaultType="TRANSFER" />, { handlers: base });
-    await screen.findByRole('option', { name: 'Conta Corrente' });
+    await accountLoaded();
     await user.type(screen.getByLabelText('Valor'), '150,00');
     expect(await screen.findByText(/ficará negativo/)).toBeInTheDocument();
   });

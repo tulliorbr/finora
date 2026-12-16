@@ -55,7 +55,7 @@ const pick = (xs) => xs[Math.floor(rnd() * xs.length)];
 const pad = (n) => String(n).padStart(2, '0');
 
 const email = `perf-${Date.now()}@exemplo.test`;
-const password = 'senha-de-carga-simulada-123';
+const password = 'Senha-De-Carga-Simulada-123'; // BR-016-01
 await postJson('/api/auth/register', { displayName: 'Carga Simulada', email, password });
 await postJson('/api/auth/login', { email, password });
 workspaceId = (await gql('{ viewer { workspaces { workspaceId } } }')).viewer.workspaces[0].workspaceId;

@@ -6,7 +6,7 @@ export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]!.use.baseURL!;
   const ctx = await request.newContext({ baseURL });
   const email = `e2e-${Date.now()}@exemplo.test`;
-  const password = 'senha-e2e-simulada-123';
+  const password = 'Senha-E2E-Simulada-123'; // BR-016-01: upper, lower, digit, symbol
   const csrf = async () => ((await (await ctx.get('/api/auth/antiforgery')).json()) as { token: string }).token;
 
   const reg = await ctx.post('/api/auth/register', { headers: { 'X-CSRF-TOKEN': await csrf() }, data: { displayName: 'Pessoa E2E', email, password } });

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { graphql } from '../gql';
 import type { ImportDetailQuery, ImportRowClassification } from '../gql/graphql';
 import { DataState, Field, Money, PageHeader } from '../components/ui';
+import { Select } from '../components/controls';
 import { CategoryOptionsQuery, payloadErrorMessage, type PayloadError } from '../features/queries';
 import { CategorySelect } from '../features/CategorySelect';
 import { useWorkspace } from '../auth/session';
@@ -127,11 +128,8 @@ function MappingForm({ batch }: { batch: Batch }) {
   };
 
   const select = (id: string, value: string, set: (v: string) => void, optional = false) => (
-    <select id={id} value={value} onChange={(e) => set(e.target.value)}>
-      {optional && <option value="">Nenhuma</option>}
-      {!optional && value === '' && <option value="">Selecione…</option>}
-      {columns.map((c) => <option key={c.i} value={c.i}>{c.label}</option>)}
-    </select>
+    <Select id={id} value={value} onChange={set}
+      options={[...(optional ? [{ value: '', label: 'Nenhuma' }] : []), ...columns.map((c) => ({ value: String(c.i), label: c.label }))]} />
   );
 
   return (
@@ -148,9 +146,8 @@ function MappingForm({ batch }: { batch: Batch }) {
         {error && <p role="alert" className="alert alert--error span-2">{error}</p>}
         <Field label="Coluna da data" htmlFor="map-date">{select('map-date', dateColumn, setDateColumn)}</Field>
         <Field label="Formato da data" htmlFor="map-fmt">
-          <select id="map-fmt" value={dateFormat} onChange={(e) => setDateFormat(e.target.value)}>
-            <option value="dd/MM/yyyy">dd/MM/aaaa</option><option value="yyyy-MM-dd">aaaa-MM-dd</option><option value="dd/MM/yy">dd/MM/aa</option><option value="MM/dd/yyyy">MM/dd/aaaa</option>
-          </select>
+          <Select id="map-fmt" value={dateFormat} onChange={setDateFormat}
+            options={[{ value: 'dd/MM/yyyy', label: 'dd/MM/aaaa' }, { value: 'yyyy-MM-dd', label: 'aaaa-MM-dd' }, { value: 'dd/MM/yy', label: 'dd/MM/aa' }, { value: 'MM/dd/yyyy', label: 'MM/dd/aaaa' }]} />
         </Field>
         <fieldset className="segmented span-2">
           <legend>Valores</legend>
@@ -164,7 +161,7 @@ function MappingForm({ batch }: { batch: Batch }) {
             <Field label="Coluna de débito (saídas)" htmlFor="map-debit">{select('map-debit', debitColumn, setDebitColumn)}</Field>
           </>}
         <Field label="Separador decimal" htmlFor="map-dec">
-          <select id="map-dec" value={decimalSeparator} onChange={(e) => setDecimalSeparator(e.target.value)}><option value=",">Vírgula (1.234,56)</option><option value=".">Ponto (1,234.56)</option></select>
+          <Select id="map-dec" value={decimalSeparator} onChange={setDecimalSeparator} options={[{ value: ',', label: 'Vírgula (1.234,56)' }, { value: '.', label: 'Ponto (1,234.56)' }]} />
         </Field>
         <Field label="Coluna da descrição" htmlFor="map-desc">{select('map-desc', descriptionColumn, setDescriptionColumn)}</Field>
         <Field label="Identificador da transação (opcional)" htmlFor="map-ext" hint="Melhora a detecção de duplicadas.">{select('map-ext', externalIdColumn, setExternalIdColumn, true)}</Field>
@@ -236,8 +233,8 @@ function Preview({ batch, tab, setTab }: { batch: Batch; tab: ImportRowClassific
                 <td>{r.description ?? '—'}{r.error && <span className="field__error small"> · {r.error}</span>}{r.matchedTransactionId && <> · <Link to={`/transactions/${r.matchedTransactionId}`}>ver existente</Link></>}</td>
                 <td>
                   {r.amount && r.classification !== 'INVALID' ? (
-                    <CategorySelect aria-label={`Categoria da linha ${r.lineNumber}`} disabled={!editable} categories={categories.data?.categories ?? []}
-                      kind={sign(r.amount) > 0 ? 'INCOME' : 'EXPENSE'} value={r.categoryId ?? ''} onChange={(e) => void change(r.id, { categoryId: e.target.value })} />
+                    <CategorySelect ariaLabel={`Categoria da linha ${r.lineNumber}`} disabled={!editable} categories={categories.data?.categories ?? []}
+                      kind={sign(r.amount) > 0 ? 'INCOME' : 'EXPENSE'} value={r.categoryId ?? ''} onChange={(v) => void change(r.id, { categoryId: v })} />
                   ) : '—'}
                 </td>
                 <td className="num">{r.amount ? <Money value={r.amount} currency={cur} signed flow /> : '—'}</td>
