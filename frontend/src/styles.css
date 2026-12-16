@@ -139,11 +139,18 @@ input:focus, textarea:focus, .select__trigger:focus-visible, .select__trigger[da
 input:disabled, .select__trigger:disabled { background: var(--surface-2); color: var(--text-2); cursor: not-allowed; }
 [aria-invalid='true'] { border-color: var(--out) !important; }
 [aria-invalid='true']:focus { box-shadow: 0 0 0 3px rgb(198 40 40 / 0.18); }
-input[type='file'] { padding: 0.45rem; }
-input[type='file']::file-selector-button {
-  font: inherit; font-weight: 600; font-size: 0.85rem; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
-  padding: 0.35rem 0.8rem; border-radius: 8px; margin-right: 0.75rem; cursor: pointer;
+/* File picker: the native input is transparent over a custom drop area (keeps keyboard, click and drag-and-drop) */
+.filepick {
+  position: relative; display: flex; align-items: center; gap: 0.7rem; min-height: 44px; padding: 0.55rem 0.9rem;
+  border: 1.5px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); transition: border-color 0.15s, background 0.15s;
 }
+.filepick:hover, .filepick:focus-within { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.filepick:focus-within { box-shadow: var(--ring); }
+.filepick--chosen { border-style: solid; color: var(--text); }
+.filepick svg { flex: none; color: var(--accent); }
+.filepick__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.92rem; }
+.filepick__text strong { color: var(--text); font-weight: 600; }
+.filepick__input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; min-height: 0; padding: 0; border: 0; }
 input[type='search']::-webkit-search-cancel-button { cursor: pointer; }
 
 /* Checkbox & radio: native elements (semantics), custom look */

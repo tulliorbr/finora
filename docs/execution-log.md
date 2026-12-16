@@ -17,7 +17,8 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | `1ccc41f` | M13 | README, deploy, CI, rastreabilidade |
 | `6963580` | pós-entrega | conta de demonstração (`tools/demo/seed-demo.mjs`) |
 | `b85f883` | pós-entrega | ajustes de vitrine vistos na revisão visual |
-| (este) | pós-entrega | novo visual, página inicial pública, controles próprios (ADR-0013) e senha forte (D-17) |
+| `9bf9e1d` | pós-entrega | novo visual, página inicial pública, controles próprios (ADR-0013) e senha forte (D-17) |
+| (este) | pós-entrega | ambiente de vitrine (2 workspaces, 24 meses, membros, importações) e capturas em `docs/screenshots/` |
 
 ## 2. Desvios da spec/plano
 
@@ -59,6 +60,8 @@ Execução autônoma das fases E–I (M0–M13), autorizada em 2026-12-15 ("roda
 | pós-entrega | filtro De/Até de Movimentações usava a data de **liquidação**, escondendo todas as previstas, embora a lista mostre e ordene por liquidação-ou-vencimento. Novo `dateField: DATE` (mesma expressão do índice da lista), usado pela tela e pelo export | revisão visual com a conta de demonstração |
 | pós-entrega | lista de Movimentações abria em ocorrências recorrentes 12 meses à frente; agora abre até o fim do mês seguinte, com o limite visível e um atalho para ver o resto | revisão visual |
 | pós-entrega | totais de receitas/despesas e valores de transferência em verde (cor de "entrada"); magnitudes agora ficam neutras (`<Money neutral>`) | revisão visual |
+| pós-entrega | cards "Saídas" do extrato da conta e da revisão de importação mostravam a saída como "▲ +R$" em verde: a API devolve magnitudes positivas e a tela as tratava como valor com sinal (o mock do teste usava saída negativa e escondia o erro). Agora neutros | capturas de tela com o ambiente de vitrine |
+| pós-entrega | campo de arquivo da importação ainda era o nativo ("Choose File", em inglês); virou área própria de clique/arrastar | capturas de tela |
 
 ## 4. Limitações conhecidas (não corrigidas)
 

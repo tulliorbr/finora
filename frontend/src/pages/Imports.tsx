@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@apollo/client/react';
+import { FileText, CloudUpload } from 'lucide-react';
 import { graphql } from '../gql';
 import { DataState, Field, PageHeader } from '../components/ui';
 import { Select } from '../components/controls';
@@ -28,6 +29,7 @@ export default function Imports() {
   const [accountId, setAccountId] = useState('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fileName, setFileName] = useState('');
   const imports = nodesOf(data?.imports);
   const accountList = nodesOf(accounts.data?.accounts);
 
@@ -56,7 +58,17 @@ export default function Imports() {
       {canWrite && (
         <form className="card form-grid" onSubmit={submit} noValidate aria-label="Enviar arquivo">
           {uploadError && <p role="alert" className="alert alert--error span-2">{uploadError}</p>}
-          <Field label="Arquivo CSV (até 5 MB)" htmlFor="imp-file"><input id="imp-file" ref={fileRef} type="file" accept=".csv,text/csv" /></Field>
+          <Field label="Arquivo CSV (até 5 MB)" htmlFor="imp-file">
+            <div className={fileName ? 'filepick filepick--chosen' : 'filepick'}>
+              {/* The real input covers the whole area: click or drop a file onto it. */}
+              <input id="imp-file" ref={fileRef} type="file" accept=".csv,text/csv" className="filepick__input" aria-describedby="imp-file-hint"
+                onChange={(e) => setFileName(e.target.files?.[0]?.name ?? '')} />
+              {fileName ? <FileText aria-hidden size={22} /> : <CloudUpload aria-hidden size={22} />}
+              <span id="imp-file-hint" className="filepick__text">
+                {fileName ? <><strong>{fileName}</strong> · clique para trocar</> : <><strong>Escolha um arquivo</strong> ou arraste aqui</>}
+              </span>
+            </div>
+          </Field>
           <Field label="Conta" htmlFor="imp-account">
             <Select id="imp-account" value={accountId} onChange={setAccountId} options={accountList.map((a) => ({ value: a.id, label: a.name }))} />
           </Field>

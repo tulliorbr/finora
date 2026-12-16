@@ -116,7 +116,7 @@ const importBatch = (classes: string[]) => ({
     account: { __typename: 'FinancialAccount', id: 'a1', name: 'Conta Corrente', currency: 'BRL' },
     detected: { __typename: 'ImportDetectionView', encoding: 'utf-8', separator: ';', hasHeader: true, header: ['Data', 'Descrição', 'Valor'], columnCount: 3, sample: [] },
     mapping: null,
-    summary: { __typename: 'ImportSummary', total: 3, new: 2, duplicates: 0, possibleDuplicates: 0, invalid: 1, included: 2, includedInflows: '1000.00', includedOutflows: '-250.10', imported: 0 },
+    summary: { __typename: 'ImportSummary', total: 3, new: 2, duplicates: 0, possibleDuplicates: 0, invalid: 1, included: 2, includedInflows: '1000.00', includedOutflows: '250.10', imported: 0 },
     rows: {
       __typename: 'ImportRowPage', totalCount: classes.includes('INVALID') ? 1 : 2,
       pageInfo: { __typename: 'PageInfoResult', hasNextPage: false, endCursor: null },

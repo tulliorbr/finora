@@ -207,8 +207,8 @@ function Preview({ batch, tab, setTab }: { batch: Batch; tab: ImportRowClassific
       <dl className="summary">
         <div><dt>Linhas</dt><dd>{s.total}</dd></div>
         <div><dt>Selecionadas</dt><dd>{s.included}</dd></div>
-        <div><dt>Entradas</dt><dd><Money value={s.includedInflows} currency={cur} signed flow /></dd></div>
-        <div><dt>Saídas</dt><dd><Money value={s.includedOutflows} currency={cur} signed flow /></dd></div>
+        <div><dt>Entradas</dt><dd><Money value={s.includedInflows} currency={cur} neutral /></dd></div>
+        <div><dt>Saídas</dt><dd><Money value={s.includedOutflows} currency={cur} neutral /></dd></div>
       </dl>
       <div className="tabs" role="tablist" aria-label="Classificação das linhas">
         {TABS.map((k) => (

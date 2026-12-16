@@ -4,6 +4,17 @@ Plataforma de finanças pessoais e de pequenos negócios com **razão de partida
 
 > Todos os dados de exemplo, fixtures e cargas de teste deste repositório são **simulados**.
 
+## Telas
+
+| | |
+|---|---|
+| ![Página inicial](docs/screenshots/01-pagina-inicial.png) | ![Visão geral](docs/screenshots/04-visao-geral.png) |
+| ![Movimentações](docs/screenshots/05-movimentacoes.png) | ![Nova movimentação](docs/screenshots/08-nova-movimentacao.png) |
+| ![Relatório de fluxo de caixa](docs/screenshots/16-relatorio-fluxo-de-caixa.png) | ![Revisão de importação](docs/screenshots/19-revisao-da-importacao.png) |
+| ![Cadastro com senha forte](docs/screenshots/03-cadastro.png) | ![Modo escuro](docs/screenshots/23-modo-escuro-visao-geral.png) |
+
+Todas as 28 capturas (desktop, modo escuro e celular) estão em [`docs/screenshots/`](docs/screenshots/). Os dados são simulados.
+
 ## O que tem aqui
 
 | Pasta | Conteúdo |
@@ -39,10 +50,11 @@ docker compose up -d --build        # postgres, api, web, aspire-dashboard
 | Aspire Dashboard (traces, métricas, logs) | http://localhost:18898 |
 | PostgreSQL | `127.0.0.1:5442` (usuário dono `finora`; a API usa `finora_app`, só DML) |
 
-Para ver o app com dados, crie a conta de demonstração (13 meses de histórico **simulado**, 5 contas, recorrências), feita inteiramente pela API pública:
+Para ver o app com dados, crie o ambiente de demonstração, feito inteiramente pela API pública e com dados **simulados**: 24 meses de histórico pessoal (8 contas, uma arquivada), um segundo workspace de PJ, dois membros convidados, importações de extrato, contas vencidas, estorno e recorrências.
 
 ```bash
-node tools/demo/seed-demo.mjs      # depois entre em http://localhost:8088 com demo@finora.dev / Vitrine@Orcamento2026
+node tools/demo/seed-demo.mjs      # depois entre em http://localhost:8088 com ana.silva@finora.dev / Vitrine@Orcamento2026
+cd frontend && npm run screenshots # refaz as capturas de docs/screenshots a partir desse ambiente
 ```
 
 O compose roda no ambiente **Local**, que libera HTTP sem TLS (`Security:AllowInsecureTransport`). Essa flag derruba a aplicação se for usada em Production.

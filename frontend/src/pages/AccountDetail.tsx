@@ -65,8 +65,8 @@ export default function AccountDetail() {
             <p className="muted">Extrato de {formatDate(from)} a {formatDate(to)}</p>
             <dl className="summary">
               <div><dt>Saldo anterior</dt><dd><Money value={st.summary.openingBalance} currency={account.currency} /></dd></div>
-              <div><dt>Entradas</dt><dd><Money value={st.summary.inflows} currency={account.currency} signed flow /></dd></div>
-              <div><dt>Saídas</dt><dd><Money value={st.summary.outflows} currency={account.currency} signed flow /></dd></div>
+              <div><dt>Entradas</dt><dd><Money value={st.summary.inflows} currency={account.currency} neutral /></dd></div>
+              <div><dt>Saídas</dt><dd><Money value={st.summary.outflows} currency={account.currency} neutral /></dd></div>
               <div><dt>Saldo final</dt><dd><Money value={st.summary.closingBalance} currency={account.currency} /></dd></div>
             </dl>
             {st.edges.length === 0 ? <p className="state state--empty">Sem lançamentos no período.</p> : (
