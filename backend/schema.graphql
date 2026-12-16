@@ -1,0 +1,1229 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  "Usuário autenticado e seus workspaces (não exige Finora-Workspace-Id)."
+  viewer: Viewer! @cost(weight: "10")
+  workspace: WorkspaceView!
+  members: [WorkspaceMember!]! @cost(weight: "10")
+  accounts(
+    filter: AccountFilterInput
+    orderBy: AccountOrderField! = NAME
+    descending: Boolean! = false
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+  ): FinancialAccountsConnection
+    @listSize(
+      assumedSize: 100
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+  account(id: UUID!): FinancialAccount @cost(weight: "10")
+  categories(kind: CategoryKind, includeArchived: Boolean! = false): [Category!]!
+    @cost(weight: "10")
+  transactions(
+    filter: TransactionFilterInput
+    orderBy: TransactionOrderInput
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+  ): TransactionsConnection
+    @listSize(
+      assumedSize: 100
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
+  transaction(id: UUID!): Transaction @cost(weight: "10")
+  recurringSeries(includeEnded: Boolean! = false): [RecurringSeries!]!
+    @cost(weight: "10")
+  dashboardSummary(accountIds: [UUID!]): DashboardSummary! @cost(weight: "10")
+  "RPT-03..07"
+  financialReport(
+    filter: ReportFilterInput!
+    categoryLevel: CategoryLevel! = ROOT
+  ): FinancialReport! @cost(weight: "10")
+  "RPT-08/09"
+  cashFlow(
+    from: LocalDate!
+    to: LocalDate!
+    granularity: Granularity!
+    accountIds: [UUID!]
+    includeProjection: Boolean! = true
+  ): CashFlowReport! @cost(weight: "10")
+  "RPT-10"
+  periodComparison(
+    aFrom: LocalDate!
+    aTo: LocalDate!
+    bFrom: LocalDate!
+    bTo: LocalDate!
+    regime: ReportRegime! = CASH
+    accountIds: [UUID!]
+    categoryIds: [UUID!]
+  ): PeriodComparison! @cost(weight: "10")
+}
+
+type Mutation {
+  createWorkspace(input: CreateWorkspaceInput!): CreateWorkspacePayload!
+    @cost(weight: "10")
+  updateWorkspace(input: UpdateWorkspaceInput!): UpdateWorkspacePayload!
+    @cost(weight: "10")
+  createInvitation(input: CreateInvitationInput!): CreateInvitationPayload!
+    @cost(weight: "10")
+  revokeInvitation(input: RevokeInvitationInput!): RevokeInvitationPayload!
+    @cost(weight: "10")
+  acceptInvitation(input: AcceptInvitationInput!): AcceptInvitationPayload!
+    @cost(weight: "10")
+  changeMemberRole(input: ChangeMemberRoleInput!): ChangeMemberRolePayload!
+    @cost(weight: "10")
+  removeMember(input: RemoveMemberInput!): RemoveMemberPayload!
+    @cost(weight: "10")
+  leaveWorkspace: LeaveWorkspacePayload! @cost(weight: "10")
+  createAccount(input: CreateAccountInput!): CreateAccountPayload!
+    @cost(weight: "10")
+  updateAccount(input: UpdateAccountInput!): UpdateAccountPayload!
+    @cost(weight: "10")
+  archiveAccount(input: ArchiveAccountInput!): ArchiveAccountPayload!
+    @cost(weight: "10")
+  unarchiveAccount(input: UnarchiveAccountInput!): UnarchiveAccountPayload!
+    @cost(weight: "10")
+  createCategory(input: CreateCategoryInput!): CreateCategoryPayload!
+    @cost(weight: "10")
+  updateCategory(input: UpdateCategoryInput!): UpdateCategoryPayload!
+    @cost(weight: "10")
+  archiveCategory(input: ArchiveCategoryInput!): ArchiveCategoryPayload!
+    @cost(weight: "10")
+  unarchiveCategory(input: UnarchiveCategoryInput!): UnarchiveCategoryPayload!
+    @cost(weight: "10")
+  createTransaction(input: CreateTransactionInput!): CreateTransactionPayload!
+    @cost(weight: "10")
+  createTransfer(input: CreateTransferInput!): CreateTransferPayload!
+    @cost(weight: "10")
+  settleTransaction(input: SettleTransactionInput!): SettleTransactionPayload!
+    @cost(weight: "10")
+  cancelTransaction(input: CancelTransactionInput!): CancelTransactionPayload!
+    @cost(weight: "10")
+  updateTransaction(input: UpdateTransactionInput!): UpdateTransactionPayload!
+    @cost(weight: "10")
+  reverseTransaction(input: ReverseTransactionInput!): ReverseTransactionPayload!
+    @cost(weight: "10")
+  adjustTransaction(input: AdjustTransactionInput!): AdjustTransactionPayload!
+    @cost(weight: "10")
+  reclassifyTransaction(input: ReclassifyTransactionInput!): ReclassifyTransactionPayload!
+    @cost(weight: "10")
+  createRecurringSeries(input: CreateRecurringSeriesInput!): CreateRecurringSeriesPayload!
+    @cost(weight: "10")
+  endRecurringSeries(input: EndRecurringSeriesInput!): EndRecurringSeriesPayload!
+    @cost(weight: "10")
+}
+
+type AcceptedInvitation {
+  workspaceId: UUID!
+}
+
+type AcceptInvitationPayload {
+  acceptedInvitation: AcceptedInvitation
+  errors: [AcceptInvitationError!]
+}
+
+type AccountBalanceLine {
+  accountId: UUID!
+  balance: Decimal!
+  name: String!
+  type: AccountType!
+}
+
+type AdjustTransactionPayload {
+  transaction: Transaction
+  errors: [AdjustTransactionError!]
+}
+
+type ArchiveAccountPayload {
+  financialAccount: FinancialAccount
+  errors: [ArchiveAccountError!]
+}
+
+type ArchiveCategoryPayload {
+  category: Category
+  errors: [ArchiveCategoryError!]
+}
+
+type Author {
+  id: UUID!
+  displayName: String!
+}
+
+type BusinessRuleError implements Error {
+  message: String!
+  code: String!
+  field: String
+}
+
+type CancelTransactionPayload {
+  transaction: Transaction
+  errors: [CancelTransactionError!]
+}
+
+type CashFlowBucket {
+  openingBalance: Decimal!
+  inflows: Decimal!
+  outflows: Decimal!
+  closingBalance: Decimal!
+  projectedInflows: Decimal!
+  projectedOutflows: Decimal!
+  projectedClosingBalance: Decimal!
+  start: LocalDate!
+  end: LocalDate!
+  isProjected: Boolean!
+}
+
+type CashFlowReport {
+  from: LocalDate!
+  to: LocalDate!
+  granularity: Granularity!
+  currency: String!
+  generatedAt: DateTime!
+  buckets: [CashFlowBucket!]!
+}
+
+type Category {
+  id: UUID!
+  kind: CategoryKind!
+  name: String!
+  parentId: UUID
+  color: String
+  icon: String
+  status: ResourceStatus!
+  isSystemDefault: Boolean!
+  version: Int!
+  parent: Category
+}
+
+type CategoryComparison {
+  categoryId: UUID!
+  name: String!
+  kind: CategoryKind!
+  values: MetricComparison!
+}
+
+type CategoryDistribution {
+  income: [CategoryShare!]!
+  expenses: [CategoryShare!]!
+  nonPositive: [CategoryShare!]!
+}
+
+type CategoryShare {
+  categoryId: UUID!
+  parentId: UUID
+  amount: Decimal!
+  percentage: Decimal
+  name: String!
+  kind: CategoryKind!
+}
+
+type ChangeMemberRolePayload {
+  done: Done
+  errors: [ChangeMemberRoleError!]
+}
+
+type ConcurrencyConflictError implements Error {
+  message: String!
+  currentVersion: Int!
+  code: String!
+  field: String
+}
+
+type ConsolidatedBalance {
+  total: Decimal!
+  assets: Decimal!
+  liabilities: Decimal!
+  accounts: [AccountBalanceLine!]!
+}
+
+type CreateAccountPayload {
+  financialAccount: FinancialAccount
+  errors: [CreateAccountError!]
+}
+
+type CreateCategoryPayload {
+  category: Category
+  errors: [CreateCategoryError!]
+}
+
+type CreatedInvitationResult {
+  invitationId: UUID!
+  token: String!
+  expiresAt: DateTime!
+}
+
+type CreateInvitationPayload {
+  createdInvitationResult: CreatedInvitationResult
+  errors: [CreateInvitationError!]
+}
+
+type CreateRecurringSeriesPayload {
+  recurringSeries: RecurringSeries
+  errors: [CreateRecurringSeriesError!]
+}
+
+type CreateTransactionPayload {
+  transaction: Transaction
+  errors: [CreateTransactionError!]
+}
+
+type CreateTransferPayload {
+  transaction: Transaction
+  errors: [CreateTransferError!]
+}
+
+type CreateWorkspacePayload {
+  workspaceView: WorkspaceView
+  errors: [CreateWorkspaceError!]
+}
+
+type DashboardSummary {
+  projectedMonthEndBalance: Decimal!
+  today: LocalDate!
+  monthStart: LocalDate!
+  monthEnd: LocalDate!
+  currency: String!
+  balance: ConsolidatedBalance!
+  month: ResultTotals!
+  openUntilMonthEnd: OpenItems!
+  topExpenseCategories: [CategoryShare!]!
+  lastSixMonths: [MonthPoint!]!
+}
+
+type Done {
+  id: UUID!
+}
+
+type EndRecurringSeriesPayload {
+  recurringSeries: RecurringSeries
+  errors: [EndRecurringSeriesError!]
+}
+
+type FinancialAccount {
+  id: UUID!
+  name: String!
+  type: AccountType!
+  currency: String!
+  openingDate: LocalDate!
+  initialBalance: Decimal!
+  color: String
+  icon: String
+  status: ResourceStatus!
+  archivedAt: DateTime
+  version: Int!
+  createdAt: DateTime!
+  "Saldo atual (Σ partidas liquidadas, BR-011-34)."
+  currentBalance: Decimal! @cost(weight: "1")
+  "Saldo em uma data (BR-011-30)."
+  balanceAt(date: LocalDate!): Decimal! @cost(weight: "10")
+  "Saldo atual + previstas com vencimento até a data, inclusive vencidas (BR-011-32)."
+  projectedBalance(date: LocalDate!): Decimal! @cost(weight: "10")
+  statement(
+    from: LocalDate!
+    to: LocalDate!
+    includePlanned: Boolean! = false
+    first: Int
+    after: String
+  ): StatementResult! @cost(weight: "50")
+}
+
+"A connection to a list of items."
+type FinancialAccountsConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [FinancialAccountsEdge!]
+  "A flattened list of the nodes."
+  nodes: [FinancialAccount]
+}
+
+"An edge in a connection."
+type FinancialAccountsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: FinancialAccount
+}
+
+type FinancialReport {
+  currency: String!
+  generatedAt: DateTime!
+  totals: ResultTotals!
+  monthly: [MonthPoint!]!
+  byCategory: CategoryDistribution!
+}
+
+type IdempotencyKeyReusedError implements Error {
+  message: String!
+  code: String!
+  field: String
+}
+
+type LeaveWorkspacePayload {
+  done: Done
+  errors: [LeaveWorkspaceError!]
+}
+
+type MetricComparison {
+  a: Decimal!
+  b: Decimal!
+  delta: Decimal!
+  deltaPercent: Decimal
+}
+
+type MonthPoint {
+  income: Decimal!
+  expenses: Decimal!
+  result: Decimal!
+  closingBalance: Decimal!
+  year: Int!
+  month: Int!
+  partial: Boolean!
+}
+
+type NotFoundError implements Error {
+  message: String!
+  code: String!
+  field: String
+}
+
+type OpenItems {
+  payableTotal: Decimal!
+  overduePayableTotal: Decimal!
+  receivableTotal: Decimal!
+  overdueReceivableTotal: Decimal!
+  payableCount: Int!
+  overduePayableCount: Int!
+  receivableCount: Int!
+  overdueReceivableCount: Int!
+}
+
+"Information about pagination in a connection."
+type PageInfo {
+  "Indicates whether more edges exist following the set defined by the clients arguments."
+  hasNextPage: Boolean!
+  "Indicates whether more edges exist prior the set defined by the clients arguments."
+  hasPreviousPage: Boolean!
+  "When paginating backwards, the cursor to continue."
+  startCursor: String
+  "When paginating forwards, the cursor to continue."
+  endCursor: String
+}
+
+type PageInfoResult {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+type PeriodComparison {
+  income: MetricComparison!
+  expenses: MetricComparison!
+  result: MetricComparison!
+  byCategory: [CategoryComparison!]!
+}
+
+type ReclassifyTransactionPayload {
+  transaction: Transaction
+  errors: [ReclassifyTransactionError!]
+}
+
+type RecurringSeries {
+  id: UUID!
+  type: TransactionType!
+  description: String!
+  amount: Decimal!
+  currency: String!
+  frequency: RecurrenceFrequency!
+  interval: Int!
+  startDate: LocalDate!
+  endType: RecurrenceEndType!
+  untilDate: LocalDate
+  occurrenceCount: Int
+  status: SeriesStatus!
+  version: Int!
+  account: FinancialAccount!
+  category: Category!
+}
+
+type RemoveMemberPayload {
+  done: Done
+  errors: [RemoveMemberError!]
+}
+
+type ResultTotals {
+  income: Decimal!
+  expenses: Decimal!
+  result: Decimal!
+}
+
+type ReverseTransactionPayload {
+  transaction: Transaction
+  errors: [ReverseTransactionError!]
+}
+
+type RevokeInvitationPayload {
+  done: Done
+  errors: [RevokeInvitationError!]
+}
+
+type SettleTransactionPayload {
+  transaction: Transaction
+  errors: [SettleTransactionError!]
+}
+
+type StatementEdge {
+  cursor: String!
+  node: StatementLine!
+}
+
+type StatementLine {
+  postingId: UUID!
+  journalEntryId: UUID!
+  transactionId: UUID
+  counterpartId: UUID
+  amount: Decimal!
+  runningBalance: Decimal!
+  entryType: JournalEntryType!
+  effectiveDate: LocalDate!
+  description: String!
+  counterpartKind: CounterpartKind!
+  counterpartName: String!
+}
+
+type StatementResult {
+  summary: StatementSummary!
+  edges: [StatementEdge!]!
+  pageInfo: PageInfoResult!
+  planned: [Transaction!]!
+}
+
+type StatementSummary {
+  openingBalance: Decimal!
+  inflows: Decimal!
+  outflows: Decimal!
+  closingBalance: Decimal!
+}
+
+type Transaction {
+  id: UUID!
+  type: TransactionType!
+  status: TransactionStatus!
+  description: String!
+  notes: String
+  currency: String!
+  amount: Decimal!
+  reversedAmount: Decimal!
+  "valor − estornado (R)"
+  netAmount: Decimal! @cost(weight: "10")
+  competenceDate: LocalDate!
+  dueDate: LocalDate
+  settlementDate: LocalDate
+  cancelReason: String
+  occurrenceIndex: Int
+  isSeriesException: Boolean!
+  origin: TransactionOrigin!
+  version: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  isOverdue: Boolean! @cost(weight: "10")
+  account: FinancialAccount!
+  destinationAccount: FinancialAccount
+  category: Category
+  series: RecurringSeries
+  createdBy: Author!
+}
+
+"A connection to a list of items."
+type TransactionsConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [TransactionsEdge!]
+  "A flattened list of the nodes."
+  nodes: [Transaction]
+}
+
+"An edge in a connection."
+type TransactionsEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: Transaction
+}
+
+type UnarchiveAccountPayload {
+  financialAccount: FinancialAccount
+  errors: [UnarchiveAccountError!]
+}
+
+type UnarchiveCategoryPayload {
+  category: Category
+  errors: [UnarchiveCategoryError!]
+}
+
+type UpdateAccountPayload {
+  financialAccount: FinancialAccount
+  errors: [UpdateAccountError!]
+}
+
+type UpdateCategoryPayload {
+  category: Category
+  errors: [UpdateCategoryError!]
+}
+
+type UpdateTransactionPayload {
+  transaction: Transaction
+  errors: [UpdateTransactionError!]
+}
+
+type UpdateWorkspacePayload {
+  workspaceView: WorkspaceView
+  errors: [UpdateWorkspaceError!]
+}
+
+type ValidationError implements Error {
+  message: String!
+  code: String!
+  field: String
+}
+
+type Viewer {
+  id: UUID!
+  displayName: String!
+  email: String!
+  workspaces: [WorkspaceMembership!]!
+}
+
+type WorkspaceMember {
+  membershipId: UUID!
+  userId: UUID!
+  displayName: String!
+  email: String
+  role: WorkspaceRole!
+  joinedAt: DateTime!
+}
+
+type WorkspaceMembership {
+  workspaceId: UUID!
+  workspaceName: String!
+  currency: String!
+  timeZone: String!
+  role: WorkspaceRole!
+}
+
+type WorkspaceView {
+  id: UUID!
+  name: String!
+  currency: String!
+  timeZone: String!
+  role: WorkspaceRole!
+}
+
+interface Error {
+  message: String!
+  code: String!
+}
+
+union AcceptInvitationError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union AdjustTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ArchiveAccountError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ArchiveCategoryError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CancelTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ChangeMemberRoleError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateAccountError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateCategoryError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateInvitationError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateRecurringSeriesError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateTransferError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union CreateWorkspaceError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union EndRecurringSeriesError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union LeaveWorkspaceError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ReclassifyTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union RemoveMemberError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ReverseTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union RevokeInvitationError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union SettleTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UnarchiveAccountError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UnarchiveCategoryError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UpdateAccountError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UpdateCategoryError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UpdateTransactionError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UpdateWorkspaceError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+input AcceptInvitationInput {
+  token: String!
+}
+
+input AccountFilterInput {
+  statuses: [ResourceStatus!]
+  types: [AccountType!]
+  search: String
+}
+
+input AdjustTransactionInput {
+  idempotencyKey: UUID!
+  transactionId: UUID!
+  expectedVersion: Int!
+  amount: Decimal
+  accountId: UUID
+  destinationAccountId: UUID
+  settlementDate: LocalDate
+  competenceDate: LocalDate
+  reason: String!
+}
+
+input ArchiveAccountInput {
+  accountId: UUID!
+  expectedVersion: Int!
+}
+
+input ArchiveCategoryInput {
+  categoryId: UUID!
+  expectedVersion: Int!
+}
+
+input CancelTransactionInput {
+  idempotencyKey: UUID!
+  transactionId: UUID!
+  expectedVersion: Int!
+  reason: String
+}
+
+input ChangeMemberRoleInput {
+  membershipId: UUID!
+  role: WorkspaceRole!
+}
+
+input CreateAccountInput {
+  idempotencyKey: UUID!
+  name: String!
+  type: AccountType!
+  initialBalance: Decimal!
+  openingDate: LocalDate
+  color: String
+  icon: String
+}
+
+input CreateCategoryInput {
+  kind: CategoryKind!
+  name: String!
+  parentId: UUID
+  color: String
+  icon: String
+}
+
+input CreateInvitationInput {
+  role: WorkspaceRole!
+}
+
+input CreateRecurringSeriesInput {
+  idempotencyKey: UUID!
+  type: TransactionType!
+  description: String!
+  notes: String
+  amount: Decimal!
+  accountId: UUID!
+  categoryId: UUID!
+  frequency: RecurrenceFrequency!
+  interval: Int!
+  startDate: LocalDate!
+  endType: RecurrenceEndType!
+  untilDate: LocalDate
+  occurrenceCount: Int
+}
+
+input CreateTransactionInput {
+  idempotencyKey: UUID!
+  type: TransactionType!
+  status: TransactionStatus!
+  description: String!
+  notes: String
+  amount: Decimal!
+  accountId: UUID!
+  categoryId: UUID!
+  competenceDate: LocalDate
+  dueDate: LocalDate
+  settlementDate: LocalDate
+}
+
+input CreateTransferInput {
+  idempotencyKey: UUID!
+  status: TransactionStatus!
+  fromAccountId: UUID!
+  toAccountId: UUID!
+  amount: Decimal!
+  description: String
+  notes: String
+  competenceDate: LocalDate
+  dueDate: LocalDate
+  settlementDate: LocalDate
+}
+
+input CreateWorkspaceInput {
+  name: String!
+  currency: String
+  timeZone: String
+}
+
+input EndRecurringSeriesInput {
+  seriesId: UUID!
+  expectedVersion: Int!
+  lastDate: LocalDate!
+}
+
+input ReclassifyTransactionInput {
+  idempotencyKey: UUID!
+  transactionId: UUID!
+  expectedVersion: Int!
+  categoryId: UUID!
+  reason: String
+}
+
+input RemoveMemberInput {
+  membershipId: UUID!
+}
+
+input ReportFilterInput {
+  from: LocalDate!
+  to: LocalDate!
+  regime: ReportRegime! = CASH
+  accountIds: [UUID!]
+  categoryIds: [UUID!]
+}
+
+input ReverseTransactionInput {
+  idempotencyKey: UUID!
+  transactionId: UUID!
+  expectedVersion: Int!
+  amount: Decimal
+  reversalDate: LocalDate
+  reason: String!
+}
+
+input RevokeInvitationInput {
+  invitationId: UUID!
+}
+
+input SettleTransactionInput {
+  idempotencyKey: UUID!
+  transactionId: UUID!
+  expectedVersion: Int!
+  settlementDate: LocalDate
+  amount: Decimal
+  accountId: UUID
+}
+
+input TransactionFilterInput {
+  types: [TransactionType!]
+  statuses: [TransactionStatus!]
+  accountIds: [UUID!]
+  categoryIds: [UUID!]
+  dateField: TransactionDateField
+  from: LocalDate
+  to: LocalDate
+  overdue: Boolean
+  seriesId: UUID
+  search: String
+  amountMin: Decimal
+  amountMax: Decimal
+}
+
+input TransactionOrderInput {
+  field: TransactionOrderField! = DATE
+  descending: Boolean! = true
+}
+
+input UnarchiveAccountInput {
+  accountId: UUID!
+  expectedVersion: Int!
+}
+
+input UnarchiveCategoryInput {
+  categoryId: UUID!
+  expectedVersion: Int!
+}
+
+input UpdateAccountInput {
+  idempotencyKey: UUID!
+  accountId: UUID!
+  expectedVersion: Int!
+  name: String
+  type: AccountType
+  initialBalance: Decimal
+  openingDate: LocalDate
+  color: String
+  icon: String
+}
+
+input UpdateCategoryInput {
+  categoryId: UUID!
+  expectedVersion: Int!
+  name: String
+  parentId: UUID
+  moveToRoot: Boolean
+  color: String
+  icon: String
+}
+
+input UpdateTransactionInput {
+  transactionId: UUID!
+  expectedVersion: Int!
+  scope: SeriesEditScope
+  description: String
+  notes: String
+  amount: Decimal
+  accountId: UUID
+  categoryId: UUID
+  competenceDate: LocalDate
+  dueDate: LocalDate
+}
+
+input UpdateWorkspaceInput {
+  expectedVersion: Int!
+  name: String
+  timeZone: String
+  currency: String
+}
+
+enum AccountOrderField {
+  NAME
+  TYPE
+  CREATED_AT
+  CURRENT_BALANCE
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  CASH
+  INVESTMENT
+  CREDIT_CARD
+  OTHER
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+enum CategoryLevel {
+  ROOT
+  LEAF
+}
+
+enum CounterpartKind {
+  FINANCIAL_ACCOUNT
+  CATEGORY
+  OPENING_BALANCE
+}
+
+enum Granularity {
+  DAY
+  WEEK
+  MONTH
+}
+
+enum JournalEntryType {
+  OPENING
+  OPENING_ADJUSTMENT
+  SETTLEMENT
+  REVERSAL
+  ADJUSTMENT_REVERSAL
+  ADJUSTMENT
+  RECLASSIFICATION
+}
+
+enum RecurrenceEndType {
+  NEVER
+  UNTIL_DATE
+  COUNT
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum ReportRegime {
+  CASH
+  COMPETENCE
+}
+
+enum ResourceStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum SeriesEditScope {
+  THIS
+  THIS_AND_FUTURE
+  ALL
+}
+
+enum SeriesStatus {
+  ACTIVE
+  ENDED
+}
+
+enum TransactionDateField {
+  COMPETENCE
+  DUE
+  SETTLEMENT
+}
+
+enum TransactionOrderField {
+  DATE
+  COMPETENCE_DATE
+  AMOUNT
+  CREATED_AT
+}
+
+enum TransactionOrigin {
+  MANUAL
+  RECURRENCE
+  IMPORT
+  INTEGRATION
+}
+
+enum TransactionStatus {
+  PLANNED
+  SETTLED
+  PARTIALLY_REVERSED
+  REVERSED
+  CANCELLED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+enum WorkspaceRole {
+  OWNER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+"The `DateTime` scalar type represents a date and time with time zone offset information."
+scalar DateTime
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
+
+"Valor decimal exato serializado como string (ex.: \"1234.56\"). Nunca enviar como número."
+scalar Decimal
+
+"The `LocalDate` scalar type represents a date without time or time zone information."
+scalar LocalDate
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/local-date.html")
+
+"The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562."
+scalar UUID
+  @specifiedBy(url: "https://scalars.graphql.org/chillicream/uuid.html")
+
+"The purpose of the `cost` directive is to define a `weight` for GraphQL types, fields, and arguments. Static analysis can use these weights when calculating the overall cost of a query or response."
+directive @cost(
+  "The `weight` argument defines what value to add to the overall cost for every appearance, or possible appearance, of a type, field, argument, etc."
+  weight: String!
+) on
+  | SCALAR
+  | OBJECT
+  | FIELD_DEFINITION
+  | ARGUMENT_DEFINITION
+  | ENUM
+  | INPUT_FIELD_DEFINITION
+
+"The purpose of the `@listSize` directive is to either inform the static analysis about the size of returned lists (if that information is statically available), or to point the analysis to where to find that information."
+directive @listSize(
+  "The `assumedSize` argument can be used to statically define the maximum length of a list returned by a field."
+  assumedSize: Int
+  "The `slicingArguments` argument can be used to define which of the field's arguments with numeric type are slicing arguments, so that their value determines the size of the list returned by that field. It may specify a list of multiple slicing arguments."
+  slicingArguments: [String!]
+  "The `slicingArgumentDefaultValue` argument can be used to define a default value for a slicing argument, which is used if the argument is not present in a query."
+  slicingArgumentDefaultValue: Int
+  "The `sizedFields` argument can be used to define that the value of the `assumedSize` argument or of a slicing argument does not affect the size of a list returned by a field itself, but that of a list returned by one of its sub-fields."
+  sizedFields: [String!]
+  "The `requireOneSlicingArgument` argument can be used to inform the static analysis that it should expect that exactly one of the defined slicing arguments is present in a query. If that is not the case (i.e., if none or multiple slicing arguments are present), the static analysis may throw an error."
+  requireOneSlicingArgument: Boolean = true
+) on FIELD_DEFINITION

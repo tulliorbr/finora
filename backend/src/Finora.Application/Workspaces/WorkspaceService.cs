@@ -78,8 +78,9 @@ public sealed class WorkspaceService(IFinoraDb db, RequestContext ctx, Workspace
     public async Task<IReadOnlyList<MembershipView>> ListForUserAsync(Guid userId, CancellationToken ct) =>
         await db.Memberships.IgnoreQueryFilters()
             .Where(m => m.UserId == userId)
-            .Join(db.Workspaces.IgnoreQueryFilters(), m => m.WorkspaceId, w => w.Id, (m, w) => new MembershipView(w.Id, w.Name, w.Currency, w.TimeZone, m.Role))
-            .OrderBy(v => v.WorkspaceName)
+            .Join(db.Workspaces.IgnoreQueryFilters(), m => m.WorkspaceId, w => w.Id, (m, w) => new { w.Id, w.Name, w.Currency, w.TimeZone, m.Role })
+            .OrderBy(v => v.Name)
+            .Select(v => new MembershipView(v.Id, v.Name, v.Currency, v.TimeZone, v.Role))
             .ToListAsync(ct);
 
     /// <summary>Resolves the workspace context for a request; null when the user is not a member (→ NOT_FOUND).</summary>

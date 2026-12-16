@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<Accounts.AccountQueries>();
         services.AddScoped<Transactions.TransactionQueries>();
         services.AddScoped<Reports.ReportService>();
+        services.AddScoped<Exports.CsvExporter>();
         return services;
     }
 }

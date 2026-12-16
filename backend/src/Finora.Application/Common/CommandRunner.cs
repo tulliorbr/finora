@@ -67,6 +67,13 @@ public sealed class CommandRunner(IFinoraDb db, ILedgerStore store, RequestConte
     public OperationContext OperationContext() =>
         new(ctx.UserId, clock.Today(ctx.Workspace.TimeZone), clock.Now);
 
+    /// <summary>Records a read-side audited operation (e.g., exports — BR-015-24).</summary>
+    public async Task AuditOnlyAsync(string operation, CancellationToken ct)
+    {
+        db.AuditEvents.Add(AuditEvent.Create(ctx.WorkspaceId, ctx.UserId, operation, "Workspace", ctx.WorkspaceId, null, ctx.CorrelationId, clock.Now));
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<CommandResult> RunAsync(
         string operation,
         Guid? idempotencyKey,

@@ -31,7 +31,10 @@ public sealed class RequestContext : ITenantProvider
 
     public bool HasWorkspace => _workspace is not null;
 
-    public WorkspaceInfo Workspace => _workspace ?? throw new WorkspaceRequiredException();
+    public WorkspaceInfo Workspace => _workspace ?? (WorkspaceNotFound ? throw new NotFoundException("Workspace") : throw new WorkspaceRequiredException());
+
+    /// <summary>Header named a workspace the user is not a member of (AC-016-07): treated as NOT_FOUND.</summary>
+    public bool WorkspaceNotFound { get; set; }
 
     public Guid WorkspaceId => Workspace.Id;
 
@@ -48,6 +51,15 @@ public sealed class RequestContext : ITenantProvider
     public void SetWorkspace(WorkspaceInfo workspace) => _workspace = workspace;
 
     public void ClearWorkspace() => _workspace = null;
+
+    /// <summary>Copies identity/tenant into a child DI scope (parallel GraphQL resolvers, background work).</summary>
+    public void CopyFrom(RequestContext other)
+    {
+        _userId = other._userId;
+        _workspace = other._workspace;
+        WorkspaceNotFound = other.WorkspaceNotFound;
+        CorrelationId = other.CorrelationId;
+    }
 
     public void Require(Permission permission)
     {

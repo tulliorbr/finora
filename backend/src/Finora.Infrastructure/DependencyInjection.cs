@@ -11,7 +11,11 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddFinoraInfrastructure(this IServiceCollection services, string connectionString)
     {
-        services.AddDbContext<FinoraDbContext>(o => Configure(o, connectionString));
+        services.AddDbContext<FinoraDbContext>((sp, o) =>
+        {
+            Configure(o, connectionString);
+            o.AddInterceptors(sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>());
+        });
         services.AddScoped<IFinoraDb>(sp => sp.GetRequiredService<FinoraDbContext>());
         services.AddScoped<ILedgerStore, LedgerStore>();
         services.AddScoped<IUserDirectory, UserDirectory>();
