@@ -236,10 +236,15 @@ function CorrectForm({ tx, onDone }: { tx: Tx; onDone: () => void }) {
           <strong>O dinheiro voltou / a compra foi cancelada</strong>
           <span>Registra um estorno (total ou parcial). O lançamento original é mantido.</span>
         </button>
-        <button type="button" className="choice" onClick={() => setKind('adjust')}>
-          <strong>Registrei errado (valor, conta ou data)</strong>
-          <span>Anula o lançamento e registra o correto. Relatórios de períodos passados podem mudar.</span>
-        </button>
+        {/* BR-010-20: adjustment only while nothing was reversed. */}
+        {tx.status === 'SETTLED' ? (
+          <button type="button" className="choice" onClick={() => setKind('adjust')}>
+            <strong>Registrei errado (valor, conta ou data)</strong>
+            <span>Anula o lançamento e registra o correto. Relatórios de períodos passados podem mudar.</span>
+          </button>
+        ) : (
+          <p className="muted small">Movimentações com estorno não podem ser ajustadas. Para corrigir, estorne o saldo restante e registre uma nova movimentação.</p>
+        )}
         {tx.type !== 'TRANSFER' && (
           <button type="button" className="choice" onClick={() => setKind('reclassify')}>
             <strong>A categoria está errada</strong>

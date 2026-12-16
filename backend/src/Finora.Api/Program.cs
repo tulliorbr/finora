@@ -4,12 +4,33 @@ using Finora.Application.Common;
 using Finora.Infrastructure;
 using Finora.Infrastructure.Identity;
 using Finora.Infrastructure.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+
+// Container HEALTHCHECK without curl in the image: `dotnet Finora.Api.dll --healthcheck`.
+if (args.Contains("--healthcheck"))
+{
+    using var probe = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+    try
+    {
+        var port = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS") ?? "8080";
+        using var res = await probe.GetAsync(new Uri($"http://127.0.0.1:{port}/health/live"));
+        return res.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (HttpRequestException)
+    {
+        return 1;
+    }
+    catch (TaskCanceledException)
+    {
+        return 1;
+    }
+}
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -55,12 +76,22 @@ builder.Services
     .AddEntityFrameworkStores<FinoraDbContext>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
+// Local HTTP only (dev server, docker compose on localhost): never allowed in Production, where TLS is mandatory.
+var insecureTransport = config.GetValue("Security:AllowInsecureTransport", false);
+if (insecureTransport && builder.Environment.IsProduction())
+{
+    throw new InvalidOperationException("Security:AllowInsecureTransport não pode ser usado em Production.");
+}
+
+var cookiePolicy = insecureTransport ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+var cookiePrefix = insecureTransport ? "finora" : "__Host-finora"; // __Host- requires Secure
+
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(o =>
 {
-    o.Cookie.Name = "__Host-finora";
+    o.Cookie.Name = cookiePrefix;
     o.Cookie.HttpOnly = true;
-    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SecurePolicy = cookiePolicy;
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.Cookie.Path = "/";
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
@@ -73,8 +104,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery(o =>
 {
     o.HeaderName = AuthEndpoints.AntiforgeryHeader;
-    o.Cookie.Name = "__Host-finora-af";
-    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.Name = $"{cookiePrefix}-af";
+    o.Cookie.SecurePolicy = cookiePolicy;
     o.Cookie.SameSite = SameSiteMode.Strict;
 });
 
@@ -139,7 +170,29 @@ builder.Services.AddOpenTelemetry()
         .AddMeter(FinoraMetrics.MeterName)
         .ConfigureIf(otlp, x => x.AddOtlpExporter()));
 
+// Behind a reverse proxy (nginx/Caddy) the client IP comes from X-Forwarded-For; only trust it when configured.
+if (config.GetValue("ForwardedHeaders:Enabled", false))
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+        foreach (var cidr in config.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+        {
+            o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
+        }
+    });
+}
+
 var app = builder.Build();
+
+if (config.GetValue("ForwardedHeaders:Enabled", false))
+{
+    app.UseForwardedHeaders();
+}
+
 FinoraErrorFilter.Logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<FinoraErrorFilter>();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
@@ -165,6 +218,7 @@ app.MapIntegrationEndpoints();
 app.MapGraphQL().RequireAuthorization().RequireRateLimiting(RateLimits.Api);
 
 await app.RunAsync();
+return 0;
 
 public partial class Program;
 
