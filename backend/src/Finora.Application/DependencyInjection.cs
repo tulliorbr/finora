@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Finora.Application.Accounts;
 using Finora.Application.Categories;
 using Finora.Application.Common;
@@ -29,6 +30,16 @@ public static class DependencyInjection
         services.AddScoped<Transactions.TransactionQueries>();
         services.AddScoped<Reports.ReportService>();
         services.AddScoped<Exports.CsvExporter>();
+        services.AddScoped<Jobs.JobQueue>();
+        services.AddSingleton<Jobs.JobProcessor>();
+        services.AddScoped<Imports.ImportService>();
+        services.TryAddScoped<Imports.IImportConfirmHook, Imports.NoopImportConfirmHook>();
+        foreach (var kind in new[] { Imports.ImportService.ParseJob, Imports.ImportService.ValidateJob, Imports.ImportService.ConfirmJob })
+        {
+            services.AddScoped<Jobs.IJobHandler>(sp => new Imports.ImportJobHandler(kind, sp.GetRequiredService<Imports.ImportService>()));
+        }
+
+        services.AddScoped<Jobs.IJobHandler, Jobs.MaintenanceJobHandler>();
         return services;
     }
 }

@@ -1,0 +1,5 @@
+# DADOS SIMULADOS - fatura fictícia de cartão (compras positivas, separador ,)
+date,description,amount,id
+2026-12-03,LIVRARIA EXEMPLO,89.90,c-1
+2026-12-04,STREAMING FICTICIO,39.90,c-2
+2026-12-05,ESTORNO LOJA,-20.00,c-3

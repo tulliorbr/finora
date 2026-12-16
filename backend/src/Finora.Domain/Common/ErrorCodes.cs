@@ -62,6 +62,9 @@ public static class ErrorCodes
     public const string TooManyRows = "TOO_MANY_ROWS";
     public const string InvalidFile = "INVALID_FILE";
     public const string InvalidMapping = "INVALID_MAPPING";
+    public const string InvalidImportState = "INVALID_IMPORT_STATE";
+    public const string ImportRowNotIncludable = "IMPORT_ROW_NOT_INCLUDABLE";
+    public const string WebhookSignatureInvalid = "WEBHOOK_SIGNATURE_INVALID";
 
     // SPEC-015
     public const string GranularityNotAllowed = "GRANULARITY_NOT_ALLOWED";

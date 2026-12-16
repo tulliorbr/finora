@@ -11,7 +11,7 @@ namespace Finora.IntegrationTests.Support;
 [Collection(PostgresCollection.Name)]
 public abstract class IntegrationTest(PostgresFixture fixture) : IAsyncLifetime
 {
-    protected TestApp App { get; private set; } = null!;
+    protected TestApp App { get; set; } = null!;
 
     protected PostgresFixture Fixture => fixture;
 

@@ -19,6 +19,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public int SqlCommands => Volatile.Read(ref _sqlCommands);
 
+    public const string WebhookSecret = "segredo-de-teste-simulado";
+
     private int _sqlCommands;
 
     public void ResetSqlCount() => Volatile.Write(ref _sqlCommands, 0);
@@ -42,6 +44,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Finora", _db.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "false");
         builder.UseSetting("RateLimits:Scale", "1000");
+        builder.UseSetting("Webhooks:SandboxBank:Secret", WebhookSecret);
+        builder.UseSetting("Jobs:PollMilliseconds", "50");
         builder.ConfigureServices(s => s.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(new CountingInterceptor(this)));
     }
 
@@ -68,7 +72,11 @@ internal sealed class CountingInterceptor(ApiFactory factory) : Microsoft.Entity
 {
     public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData, Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
     {
-        factory.Increment();
+        if (!command.CommandText.Contains("background_jobs", StringComparison.Ordinal))
+        {
+            factory.Increment(); // the job worker polls concurrently; only request SQL is counted
+        }
+
         return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
     }
 }

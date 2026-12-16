@@ -29,6 +29,11 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ProblemMapping>();
 builder.Services.AddFinoraRateLimits(config);
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+if (config.GetValue("Jobs:Enabled", true))
+{
+    builder.Services.AddHostedService<JobWorker>();
+}
+
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 10 * 1024 * 1024);
 
 // ---------------- identity & cookies (ADR-0007, BR-016-01..03) ----------------
@@ -81,6 +86,8 @@ builder.Services
     .AddGraphQLServer()
     .AddQueryType<Query>()
     .AddMutationType<Mutation>()
+    .AddTypeExtension<ImportQueries>()
+    .AddTypeExtension<ImportMutations>()
     .AddMutationConventions(applyToAllMutations: true)
     .AddErrorInterfaceType<IFinoraError>()
     .AddType<DecimalStringType>()
@@ -90,7 +97,7 @@ builder.Services
         typeof(MembershipViewType), typeof(MemberViewType), typeof(StatementSummaryType), typeof(StatementLineType),
         typeof(ResultTotalsType), typeof(MonthPointType), typeof(CategoryShareType), typeof(CashFlowBucketType),
         typeof(MetricComparisonType), typeof(CategoryComparisonType), typeof(OpenItemsType), typeof(ConsolidatedBalanceType),
-        typeof(AccountBalanceLineType), typeof(DashboardSummaryType), typeof(FinancialReportType))
+        typeof(AccountBalanceLineType), typeof(DashboardSummaryType), typeof(FinancialReportType), typeof(ImportBatchType), typeof(ImportRowType))
     .AddDataLoader<AccountByIdDataLoader>()
     .AddDataLoader<CategoryByIdDataLoader>()
     .AddDataLoader<SeriesByIdDataLoader>()
@@ -154,6 +161,7 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") });
 app.MapAuthEndpoints();
 app.MapExportEndpoints();
+app.MapIntegrationEndpoints();
 app.MapGraphQL().RequireAuthorization().RequireRateLimiting(RateLimits.Api);
 
 await app.RunAsync();

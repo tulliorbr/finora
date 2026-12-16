@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IFinoraDb>(sp => sp.GetRequiredService<FinoraDbContext>());
         services.AddScoped<ILedgerStore, LedgerStore>();
         services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<Application.Jobs.IJobStore, JobStore>();
         services.AddFinoraApplication();
         return services;
     }

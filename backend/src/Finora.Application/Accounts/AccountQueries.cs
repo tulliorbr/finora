@@ -147,7 +147,7 @@ public sealed class AccountQueries(IFinoraDb db, RequestContext ctx, WorkspaceCl
             from lines l
             left join transactions t on t.id = l.transaction_id
             left join lateral (select p2.ledger_account_id from postings p2
-                               where p2.journal_entry_id = l.journal_entry_id and p2.id <> l.posting_id limit 1) o on true
+                               where p2.workspace_id = {ws} and p2.journal_entry_id = l.journal_entry_id and p2.id <> l.posting_id limit 1) o on true
             left join financial_accounts fa on fa.ledger_account_id = o.ledger_account_id
             left join categories c on c.ledger_account_id = o.ledger_account_id
             where l.rn > {offset}

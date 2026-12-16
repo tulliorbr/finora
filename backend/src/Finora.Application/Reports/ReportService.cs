@@ -151,7 +151,7 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
             where p.workspace_id = {ws} and p.ledger_account_id = any({faLedgers})
               and p.effective_date between {from} and {to}
               and not exists (select 1 from postings p2
-                              where p2.journal_entry_id = p.journal_entry_id and p2.id <> p.id
+                              where p2.workspace_id = p.workspace_id and p2.journal_entry_id = p.journal_entry_id and p2.id <> p.id
                                 and p2.ledger_account_id = any({faLedgers}))
             group by p.effective_date
             """).ToListAsync(ct);
@@ -337,7 +337,7 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
             where p.workspace_id = {0} and p.{{dateColumn}} between {1} and {2}
               and l.kind in ('Income', 'Expense')
               and p.ledger_account_id = any({3})
-              and ({4} or exists (select 1 from postings pa where pa.journal_entry_id = p.journal_entry_id and pa.ledger_account_id = any({5})))
+              and ({4} or exists (select 1 from postings pa where pa.workspace_id = p.workspace_id and pa.journal_entry_id = p.journal_entry_id and pa.ledger_account_id = any({5})))
             group by p.ledger_account_id, l.kind
             """;
         return await db.Database.SqlQueryRaw<LedgerAmount>(sql, ctx.WorkspaceId, from, to, scope.CategoryLedgers, scope.AllAccounts, scope.AccountLedgers).ToListAsync(ct);
@@ -361,7 +361,7 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
             where p.workspace_id = {0} and p.{{dateColumn}} between {1} and {2}
               and l.kind in ('Income', 'Expense')
               and p.ledger_account_id = any({3})
-              and ({4} or exists (select 1 from postings pa where pa.journal_entry_id = p.journal_entry_id and pa.ledger_account_id = any({5})))
+              and ({4} or exists (select 1 from postings pa where pa.workspace_id = p.workspace_id and pa.journal_entry_id = p.journal_entry_id and pa.ledger_account_id = any({5})))
             group by 1, 2, 3
             """;
         var rows = await db.Database.SqlQueryRaw<MonthRow>(sql, ctx.WorkspaceId, filter.From, filter.To, scope.CategoryLedgers, scope.AllAccounts, scope.AccountLedgers).ToListAsync(ct);

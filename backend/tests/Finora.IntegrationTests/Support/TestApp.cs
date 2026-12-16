@@ -29,7 +29,7 @@ public sealed class TestApp : IAsyncDisposable
 
     public DateOnly Today => new(2026, 12, 15);
 
-    public static async Task<TestApp> CreateAsync(PostgresFixture fixture)
+    public static async Task<TestApp> CreateAsync(PostgresFixture fixture, Action<IServiceCollection>? configure = null)
     {
         await fixture.ResetAsync();
         var time = new FakeTimeProvider(DefaultNow);
@@ -37,6 +37,7 @@ public sealed class TestApp : IAsyncDisposable
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddFinoraInfrastructure(fixture.ConnectionString);
         services.AddSingleton<TimeProvider>(time);
+        configure?.Invoke(services);
         return new TestApp(services.BuildServiceProvider(), time);
     }
 
@@ -97,6 +98,9 @@ public sealed class TestApp : IAsyncDisposable
         var db = scope.ServiceProvider.GetRequiredService<FinoraDbContext>();
         return await body(db);
     }
+
+    /// <summary>Runs queued background jobs synchronously (the API host runs them in a worker).</summary>
+    public Task<int> DrainJobsAsync() => _provider.GetRequiredService<Finora.Application.Jobs.JobProcessor>().DrainAsync(CancellationToken.None);
 
     public ValueTask DisposeAsync() => _provider.DisposeAsync();
 }

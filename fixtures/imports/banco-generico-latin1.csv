@@ -1,0 +1,10 @@
+# DADOS SIMULADOS - extrato fictício de banco genérico (Latin-1, separador ;)
+Data;Histórico;Documento;Valor
+01/12/2026;Salário Empresa Fictícia;1001;5.000,00
+02/12/2026;Padaria São João;1002;-12,50
+02/12/2026;Café Exemplo;1003;-5,00
+02/12/2026;Café Exemplo;1004;-5,00
+05/12/2026;Supermercado Ação *1234;1005;-1.234,56
+31/02/2026;Linha com data inválida;1006;-10,00
+07/12/2026;"Aluguel; apartamento";1007;-2.000,00
+08/12/2026;Valor zerado;1008;0,00

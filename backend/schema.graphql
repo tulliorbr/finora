@@ -79,6 +79,25 @@ type Query {
     accountIds: [UUID!]
     categoryIds: [UUID!]
   ): PeriodComparison! @cost(weight: "10")
+  import(id: UUID!): ImportBatch @cost(weight: "10")
+  imports(
+    "Returns the first _n_ elements from the list."
+    first: Int
+    "Returns the elements in the list that come after the specified cursor."
+    after: String
+    "Returns the last _n_ elements from the list."
+    last: Int
+    "Returns the elements in the list that come before the specified cursor."
+    before: String
+  ): ImportBatchesConnection
+    @listSize(
+      assumedSize: 100
+      slicingArguments: ["first", "last"]
+      slicingArgumentDefaultValue: 25
+      sizedFields: ["edges", "nodes"]
+      requireOneSlicingArgument: false
+    )
+    @cost(weight: "10")
 }
 
 type Mutation {
@@ -133,6 +152,14 @@ type Mutation {
     @cost(weight: "10")
   endRecurringSeries(input: EndRecurringSeriesInput!): EndRecurringSeriesPayload!
     @cost(weight: "10")
+  setImportMapping(input: SetImportMappingInput!): SetImportMappingPayload!
+    @cost(weight: "10")
+  updateImportRows(input: UpdateImportRowsInput!): UpdateImportRowsPayload!
+    @cost(weight: "10")
+  confirmImport(input: ConfirmImportInput!): ConfirmImportPayload!
+    @cost(weight: "10")
+  cancelImport(input: CancelImportInput!): CancelImportPayload!
+    @cost(weight: "10")
 }
 
 type AcceptedInvitation {
@@ -175,6 +202,11 @@ type BusinessRuleError implements Error {
   message: String!
   code: String!
   field: String
+}
+
+type CancelImportPayload {
+  importBatch: ImportBatch
+  errors: [CancelImportError!]
 }
 
 type CancelTransactionPayload {
@@ -249,6 +281,11 @@ type ConcurrencyConflictError implements Error {
   currentVersion: Int!
   code: String!
   field: String
+}
+
+type ConfirmImportPayload {
+  importBatch: ImportBatch
+  errors: [ConfirmImportError!]
 }
 
 type ConsolidatedBalance {
@@ -381,6 +418,100 @@ type IdempotencyKeyReusedError implements Error {
   field: String
 }
 
+type ImportBatch {
+  id: UUID!
+  status: ImportStatus!
+  fileName: String!
+  rowCount: Int!
+  importedCount: Int!
+  error: String
+  createdAt: DateTime!
+  expiresAt: DateTime!
+  completedAt: DateTime
+  version: Int!
+  account: FinancialAccount!
+  detected: ImportDetectionView @cost(weight: "10")
+  mapping: ImportMappingView @cost(weight: "10")
+  summary: ImportSummary! @cost(weight: "10")
+  rows(classification: [ImportRowClassification!], first: Int, after: String): ImportRowPage!
+    @cost(weight: "20")
+}
+
+"A connection to a list of items."
+type ImportBatchesConnection {
+  "Information to aid in pagination."
+  pageInfo: PageInfo!
+  "A list of edges."
+  edges: [ImportBatchesEdge!]
+  "A flattened list of the nodes."
+  nodes: [ImportBatch]
+}
+
+"An edge in a connection."
+type ImportBatchesEdge {
+  "A cursor for use in pagination."
+  cursor: String!
+  "The item at the end of the edge."
+  node: ImportBatch
+}
+
+type ImportDetectionView {
+  encoding: String!
+  separator: String!
+  hasHeader: Boolean!
+  header: [String!]!
+  columnCount: Int!
+  sample: [[String!]!]!
+}
+
+type ImportMappingView {
+  dateColumn: Int!
+  dateFormat: String!
+  amountColumn: Int
+  creditColumn: Int
+  debitColumn: Int
+  decimalSeparator: String!
+  thousandsSeparator: String
+  descriptionColumns: [Int!]!
+  externalIdColumn: Int
+  invertSign: Boolean!
+  skipRows: Int!
+  hasHeader: Boolean!
+}
+
+type ImportRow {
+  id: UUID!
+  lineNumber: Int!
+  date: LocalDate
+  amount: Decimal
+  description: String
+  externalId: String
+  classification: ImportRowClassification!
+  include: Boolean!
+  error: String
+  categoryId: UUID
+  matchedTransactionId: UUID
+  category: Category
+}
+
+type ImportRowPage {
+  nodes: [ImportRow!]!
+  pageInfo: PageInfoResult!
+  totalCount: Int!
+}
+
+type ImportSummary {
+  total: Int!
+  new: Int!
+  duplicates: Int!
+  possibleDuplicates: Int!
+  invalid: Int!
+  included: Int!
+  includedInflows: Decimal!
+  includedOutflows: Decimal!
+  imported: Int!
+}
+
 type LeaveWorkspacePayload {
   done: Done
   errors: [LeaveWorkspaceError!]
@@ -490,6 +621,11 @@ type RevokeInvitationPayload {
   errors: [RevokeInvitationError!]
 }
 
+type SetImportMappingPayload {
+  importBatch: ImportBatch
+  errors: [SetImportMappingError!]
+}
+
 type SettleTransactionPayload {
   transaction: Transaction
   errors: [SettleTransactionError!]
@@ -595,6 +731,11 @@ type UpdateCategoryPayload {
   errors: [UpdateCategoryError!]
 }
 
+type UpdateImportRowsPayload {
+  importBatch: ImportBatch
+  errors: [UpdateImportRowsError!]
+}
+
 type UpdateTransactionPayload {
   transaction: Transaction
   errors: [UpdateTransactionError!]
@@ -676,6 +817,13 @@ union ArchiveCategoryError =
   | ConcurrencyConflictError
   | IdempotencyKeyReusedError
 
+union CancelImportError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
 union CancelTransactionError =
   | ValidationError
   | NotFoundError
@@ -684,6 +832,13 @@ union CancelTransactionError =
   | IdempotencyKeyReusedError
 
 union ChangeMemberRoleError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union ConfirmImportError =
   | ValidationError
   | NotFoundError
   | BusinessRuleError
@@ -781,6 +936,13 @@ union RevokeInvitationError =
   | ConcurrencyConflictError
   | IdempotencyKeyReusedError
 
+union SetImportMappingError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
 union SettleTransactionError =
   | ValidationError
   | NotFoundError
@@ -810,6 +972,13 @@ union UpdateAccountError =
   | IdempotencyKeyReusedError
 
 union UpdateCategoryError =
+  | ValidationError
+  | NotFoundError
+  | BusinessRuleError
+  | ConcurrencyConflictError
+  | IdempotencyKeyReusedError
+
+union UpdateImportRowsError =
   | ValidationError
   | NotFoundError
   | BusinessRuleError
@@ -862,6 +1031,11 @@ input ArchiveCategoryInput {
   expectedVersion: Int!
 }
 
+input CancelImportInput {
+  importId: UUID!
+  expectedVersion: Int!
+}
+
 input CancelTransactionInput {
   idempotencyKey: UUID!
   transactionId: UUID!
@@ -872,6 +1046,12 @@ input CancelTransactionInput {
 input ChangeMemberRoleInput {
   membershipId: UUID!
   role: WorkspaceRole!
+}
+
+input ConfirmImportInput {
+  importId: UUID!
+  idempotencyKey: UUID!
+  expectedVersion: Int!
 }
 
 input CreateAccountInput {
@@ -951,6 +1131,27 @@ input EndRecurringSeriesInput {
   lastDate: LocalDate!
 }
 
+input ImportMappingInput {
+  dateColumn: Int!
+  dateFormat: String!
+  amountColumn: Int
+  creditColumn: Int
+  debitColumn: Int
+  decimalSeparator: String!
+  thousandsSeparator: String
+  descriptionColumns: [Int!]!
+  externalIdColumn: Int
+  invertSign: Boolean! = false
+  skipRows: Int! = 0
+  hasHeader: Boolean! = true
+}
+
+input ImportRowChangeInput {
+  rowId: UUID!
+  include: Boolean
+  categoryId: UUID
+}
+
 input ReclassifyTransactionInput {
   idempotencyKey: UUID!
   transactionId: UUID!
@@ -982,6 +1183,13 @@ input ReverseTransactionInput {
 
 input RevokeInvitationInput {
   invitationId: UUID!
+}
+
+input SetImportMappingInput {
+  importId: UUID!
+  expectedVersion: Int!
+  mapping: ImportMappingInput!
+  saveProfile: Boolean!
 }
 
 input SettleTransactionInput {
@@ -1045,6 +1253,12 @@ input UpdateCategoryInput {
   icon: String
 }
 
+input UpdateImportRowsInput {
+  importId: UUID!
+  expectedVersion: Int!
+  rows: [ImportRowChangeInput!]!
+}
+
 input UpdateTransactionInput {
   transactionId: UUID!
   expectedVersion: Int!
@@ -1101,6 +1315,25 @@ enum Granularity {
   DAY
   WEEK
   MONTH
+}
+
+enum ImportRowClassification {
+  NEW
+  DUPLICATE
+  POSSIBLE_DUPLICATE
+  INVALID
+}
+
+enum ImportStatus {
+  UPLOADED
+  PARSED
+  VALIDATING
+  PREVIEW_READY
+  IMPORTING
+  COMPLETED
+  FAILED
+  EXPIRED
+  CANCELLED
 }
 
 enum JournalEntryType {
