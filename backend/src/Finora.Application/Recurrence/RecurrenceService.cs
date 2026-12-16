@@ -127,7 +127,17 @@ public sealed class RecurrenceService(IFinoraDb db, ILedgerStore store, RequestC
             op,
             splitFrom: series.Id);
         db.RecurringSeries.Add(next);
-        Materialize(next, newAccount, newCategory, op);
+
+        // Occurrences of the original at/after the split that were NOT regenerated (settled, cancelled by the user,
+        // exceptions) keep covering their period: the new series must not create a second obligation for them.
+        var splitIndex = occurrence.OccurrenceIndex!.Value;
+        var regeneratedIds = futures.Select(t => t.Id).ToHashSet();
+        var preserved = await db.Transactions
+            .Where(t => t.SeriesId == series.Id && t.OccurrenceIndex >= splitIndex && t.Id != occurrence.Id)
+            .Select(t => new { t.Id, Index = t.OccurrenceIndex!.Value })
+            .ToListAsync(ct);
+        var skip = preserved.Where(p => !regeneratedIds.Contains(p.Id)).Select(p => p.Index - splitIndex).ToHashSet();
+        Materialize(next, newAccount, newCategory, op, skip);
     }
 
     /// <summary>Job entry point: materializes all active series of the current workspace (BR-009-21/22).</summary>
@@ -153,11 +163,17 @@ public sealed class RecurrenceService(IFinoraDb db, ILedgerStore store, RequestC
         return created;
     }
 
-    private int Materialize(RecurringSeries series, AccountRef account, Domain.Transactions.CategoryRef category, OperationContext op)
+    private int Materialize(RecurringSeries series, AccountRef account, Domain.Transactions.CategoryRef category, OperationContext op, IReadOnlySet<int>? skip = null)
     {
         var count = 0;
         foreach (var (index, date) in series.PendingOccurrences(op.Today))
         {
+            if (skip?.Contains(index) == true)
+            {
+                series.MarkMaterialized(index);
+                continue;
+            }
+
             db.Transactions.Add(Transaction.CreateOccurrence(
                 ctx.WorkspaceId, ctx.Currency, series.Type, series.Description, series.Notes, new Money(series.Amount, ctx.Currency),
                 account, category, series.Id, index, date, op));

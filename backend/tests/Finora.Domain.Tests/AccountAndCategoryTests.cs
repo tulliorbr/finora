@@ -72,6 +72,7 @@ public class AccountAndCategoryTests
 
     [Fact]
     [Trait("AC", "AC-008-02")]
+    [Trait("AC", "AC-008-03")]
     public void AC_008_02_03_Category_hierarchy_rules()
     {
         var (root, _) = Category.Create(T.Ws, CategoryKind.Expense, "Alimentação", null, null, null);

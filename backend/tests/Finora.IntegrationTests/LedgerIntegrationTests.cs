@@ -315,6 +315,7 @@ public class LedgerIntegrationTests(PostgresFixture fixture) : IntegrationTest(f
     }
 
     [Fact]
+    [Trait("AC", "AC-007-04")]
     public async Task Account_name_must_be_unique_among_active_accounts()
     {
         var ana = await App.NewWorkspaceAsync();

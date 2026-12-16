@@ -38,6 +38,7 @@ public class SecurityApiTests(ApiFactory factory)
 
     [Fact]
     [Trait("AC", "AC-016-01")]
+    [Trait("AC", "AC-008-01")]
     public async Task Registration_creates_personal_workspace_owner_membership_and_default_categories()
     {
         var api = await factory.NewUserAsync("Cadastro");
@@ -112,6 +113,36 @@ public class SecurityApiTests(ApiFactory factory)
         var cost = await api.GraphQLAsync(heavy);
         Assert.True(cost["data"] is null && cost["errors"] is not null, cost.ToJsonString()[..Math.Min(600, cost.ToJsonString().Length)]);
         Assert.Contains("cost", cost.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    [Trait("AC", "AC-015-11")]
+    public async Task Viewer_can_export_and_other_workspace_gets_not_found()
+    {
+        var owner = await factory.NewUserAsync("Dona");
+        var viewer = await factory.NewUserAsync("Leitora");
+        var stranger = await factory.NewUserAsync("Estranha");
+        await Join(owner, viewer, "VIEWER");
+
+        async Task<HttpStatusCode> Export(ApiClient who)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, "/api/exports/transactions.csv");
+            req.Headers.Add("Finora-Workspace-Id", owner.WorkspaceId);
+            return (await who.Http.SendAsync(req)).StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await Export(viewer));
+        Assert.Equal(HttpStatusCode.NotFound, await Export(stranger));
+    }
+
+    [Fact]
+    [Trait("AC", "AC-013-06")]
+    public async Task Readiness_is_503_when_the_database_is_unavailable()
+    {
+        using var broken = factory.WithWebHostBuilder(b => b.UseSetting("ConnectionStrings:Finora", "Host=127.0.0.1;Port=1;Database=finora;Username=x;Password=x;Timeout=2;Command Timeout=2"));
+        var client = broken.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/health/ready")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
     }
 
     [Fact]

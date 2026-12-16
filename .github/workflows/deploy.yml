@@ -1,0 +1,74 @@
+# SPEC-019 §3. Manual only, behind the "production" environment (required reviewers configured in GitHub).
+# NOT executed in this delivery: it needs the owner's accounts and secrets (see docs/deployment.md).
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit/tag to deploy
+        required: true
+        default: main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Build and push API image (GHCR)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$IMAGE:${{ github.sha }}" backend
+          docker push "$IMAGE:${{ github.sha }}"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+
+      - name: Migrations (bundle, run as the migrator role — NFR-SEC-09)
+        working-directory: backend
+        env:
+          DATABASE_URL_MIGRATOR: ${{ secrets.DATABASE_URL_MIGRATOR }}
+        run: |
+          dotnet tool restore
+          dotnet ef migrations bundle --project src/Finora.Infrastructure --startup-project src/Finora.Infrastructure -o efbundle --self-contained -r linux-x64
+          ./efbundle --connection "$DATABASE_URL_MIGRATOR"
+
+      - name: Deploy API (Fly.io)
+        uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --config deploy/fly.toml --image "$IMAGE:${{ github.sha }}" --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and deploy web (Cloudflare Pages)
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm ci
+          npm run build
+          cp -r ../deploy/cloudflare/functions ./functions   # same-origin proxy for /graphql and /api
+          cp ../deploy/cloudflare/_redirects dist/_redirects  # SPA fallback
+          npx wrangler pages deploy dist --project-name finora
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS "${{ vars.API_BASE_URL }}/health/ready" && exit 0
+            sleep 5
+          done
+          exit 1

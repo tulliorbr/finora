@@ -117,6 +117,7 @@ public class TransactionTests
     }
 
     [Fact]
+    [Trait("AC", "AC-008-07")]
     public void Archived_account_or_category_is_rejected()
     {
         Assert.Equal(ErrorCodes.AccountArchived, Assert.Throws<BusinessRuleException>(() => Transaction.CreateIncomeOrExpense(T.Ws, T.Brl, TransactionType.Expense, true, "x", null, T.M(1), T.Account(false), T.Category(CategoryKind.Expense), null, null, null, T.Ctx)).Code);
@@ -147,6 +148,7 @@ public class TransactionTests
 
     [Fact]
     [Trait("AC", "AC-010-04")]
+    [Trait("AC", "AC-010-05")]
     public void AC_010_04_05_Partial_then_total_reversal()
     {
         var (tx, _, acc, cat) = Expense(amount: 200m);

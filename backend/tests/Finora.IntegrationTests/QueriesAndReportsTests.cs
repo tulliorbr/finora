@@ -24,6 +24,7 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
 
     [Fact]
     [Trait("AC", "AC-015-01")]
+    [Trait("AC", "AC-015-02")]
     public async Task Result_counts_income_and_expense_but_not_transfers_or_opening()
     {
         var ana = await App.NewWorkspaceAsync();
@@ -86,6 +87,7 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
 
     [Fact]
     [Trait("AC", "AC-015-07")]
+    [Trait("AC", "AC-015-02")]
     public async Task Account_filter_excludes_internal_transfers_from_cash_flow_but_keeps_external()
     {
         var ana = await App.NewWorkspaceAsync();
@@ -109,6 +111,7 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
 
     [Fact]
     [Trait("AC", "AC-015-09")]
+    [Trait("AC", "AC-015-06")]
     public async Task Projection_includes_overdue_planned_and_dashboard_is_consistent()
     {
         var ana = await App.NewWorkspaceAsync();
@@ -160,6 +163,7 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
 
     [Fact]
     [Trait("AC", "AC-007-10")]
+    [Trait("AC", "AC-007-07")]
     public async Task Statement_has_running_balance_and_counterparts()
     {
         var ana = await App.NewWorkspaceAsync();
@@ -217,6 +221,7 @@ public class QueriesAndReportsTests(PostgresFixture fixture) : IntegrationTest(f
     }
 
     [Fact]
+    [Trait("AC", "AC-009-17")]
     public async Task Page_size_above_limit_is_rejected()
     {
         var ana = await App.NewWorkspaceAsync();

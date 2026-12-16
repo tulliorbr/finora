@@ -1,0 +1,110 @@
+# SPEC-018 §5. Runs on GitHub-hosted Linux runners (Docker available for Testcontainers and Compose).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore -warnaserror
+      - run: dotnet format --verify-no-changes --no-restore
+      - name: Vulnerable packages (NFR-SEC-08)
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          ! grep -q "has the following vulnerable packages" vulnerable.txt
+      - name: Domain + architecture
+        run: |
+          dotnet test --no-build --project tests/Finora.Domain.Tests -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+          dotnet test --no-build --project tests/Finora.ArchitectureTests -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+      - name: Integration + API (PostgreSQL via Testcontainers)
+        run: |
+          dotnet test --no-build --project tests/Finora.IntegrationTests -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+          dotnet test --no-build --project tests/Finora.Api.Tests -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
+      - name: GraphQL schema snapshot is up to date
+        run: git diff --exit-code -- schema.graphql
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-results
+          path: test-results
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run codegen:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:bundle
+      - run: npm audit --audit-level=moderate
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    env:
+      FINORA_RATE_LIMIT_SCALE: "20"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Start stack (Compose)
+        run: docker compose up -d --build --wait postgres api web
+      - working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color > compose.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report
+            compose.log
+          if-no-files-found: ignore
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

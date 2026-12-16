@@ -93,6 +93,7 @@ public class GraphQLApiTests(ApiFactory factory)
 
     [Fact]
     [Trait("AC", "AC-012-03")]
+    [Trait("AC", "AC-009-17")]
     public async Task Page_size_above_one_hundred_is_rejected()
     {
         var api = await factory.NewUserAsync();
@@ -101,7 +102,49 @@ public class GraphQLApiTests(ApiFactory factory)
     }
 
     [Fact]
+    [Trait("AC", "AC-003-02")]
+    public async Task Accounts_and_statement_use_a_constant_number_of_queries()
+    {
+        var api = await factory.NewUserAsync();
+        var acc = await NewAccount(api);
+        var cat = await Category(api, "Mercado");
+        const string accounts = "{ accounts(first: 100) { edges { node { id name currentBalance } } } }";
+        const string statement = """
+            query($id: UUID!, $from: LocalDate!, $to: LocalDate!) {
+              account(id: $id) { statement(from: $from, to: $to, first: 100) { summary { closingBalance } edges { node { amount runningBalance counterpartName } } } }
+            }
+            """;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var vars = new { id = acc, from = today.AddDays(-30).ToString("yyyy-MM-dd"), to = today.AddDays(1).ToString("yyyy-MM-dd") };
+        await api.OkAsync(CreateExpense, new { key = Guid.NewGuid(), account = acc, category = cat, amount = "1.00" });
+
+        factory.ResetSqlCount();
+        await api.OkAsync(accounts);
+        var accountsFew = factory.SqlCommands;
+        factory.ResetSqlCount();
+        await api.OkAsync(statement, vars);
+        var statementFew = factory.SqlCommands;
+
+        for (var i = 0; i < 10; i++)
+        {
+            await NewAccount(api, $"Conta extra {i}");
+            await api.OkAsync(CreateExpense, new { key = Guid.NewGuid(), account = acc, category = cat, amount = "1.00" });
+            await api.OkAsync(CreateExpense, new { key = Guid.NewGuid(), account = acc, category = cat, amount = "1.00" });
+        }
+
+        factory.ResetSqlCount();
+        var a = await api.OkAsync(accounts);
+        Assert.Equal(11, a["accounts"]!["edges"]!.AsArray().Count);
+        Assert.Equal(accountsFew, factory.SqlCommands);
+        factory.ResetSqlCount();
+        var st = await api.OkAsync(statement, vars);
+        Assert.True(st["account"]!["statement"]!["edges"]!.AsArray().Count >= 21);
+        Assert.Equal(statementFew, factory.SqlCommands);
+    }
+
+    [Fact]
     [Trait("AC", "AC-012-04")]
+    [Trait("AC", "AC-003-02")]
     public async Task Listing_transactions_with_relations_uses_constant_number_of_queries()
     {
         var api = await factory.NewUserAsync();
@@ -209,6 +252,7 @@ public class GraphQLApiTests(ApiFactory factory)
     }
 
     [Fact]
+    [Trait("AC", "AC-013-05")]
     public async Task Csv_export_uses_excel_br_format_and_neutralizes_formulas()
     {
         var api = await factory.NewUserAsync();
@@ -229,6 +273,17 @@ public class GraphQLApiTests(ApiFactory factory)
         Assert.StartsWith("id;tipo;status;descricao;", text, StringComparison.Ordinal);
         Assert.Contains(";'=HYPERLINK(1);", text, StringComparison.Ordinal);
         Assert.Contains(";1234,50;", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("SPEC", "SPEC-013")]
+    public async Task OpenApi_document_lists_rest_endpoints_in_development()
+    {
+        var api = await factory.NewUserAsync();
+        var doc = (await api.Http.GetFromJsonAsync<JsonObject>("/openapi/v1.json"))!;
+        var paths = doc["paths"]!.AsObject().Select(p => p.Key).ToList();
+        Assert.Contains("/api/auth/login", paths);
+        Assert.Contains("/api/exports/transactions.csv", paths);
     }
 
     [Fact]
@@ -283,6 +338,7 @@ public class GraphQLApiTests(ApiFactory factory)
 
     [Fact]
     [Trait("AC", "AC-016-02")]
+    [Trait("AC", "AC-013-01")]
     public async Task Login_failures_are_generic_and_lock_out_after_five_attempts()
     {
         var api = await factory.NewUserAsync();
@@ -305,6 +361,7 @@ public class GraphQLApiTests(ApiFactory factory)
     }
 
     [Fact]
+    [Trait("AC", "AC-013-02")]
     public async Task Rest_mutation_without_antiforgery_token_is_rejected()
     {
         var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });

@@ -17,6 +17,7 @@ public class LogScanTests(ApiFactory factory)
 
     [Fact]
     [Trait("AC", "AC-016-11")]
+    [Trait("AC", "AC-017-02")]
     public async Task Logs_contain_no_secrets_personal_data_or_amounts()
     {
         var api = await factory.NewUserAsync("Logscan");

@@ -1,0 +1,47 @@
+# Fly.io app for the API (SPEC-019). Secrets are set with `fly secrets set` (see docs/deployment.md), never here.
+app = "finora-api"            # change to your app name
+primary_region = "gru"        # São Paulo
+
+[build]
+  image = "ghcr.io/OWNER/REPO/api:latest"   # overridden by `flyctl deploy --image` in deploy.yml
+
+[env]
+  ASPNETCORE_ENVIRONMENT = "Production"
+  ASPNETCORE_HTTP_PORTS = "8080"
+  Database__MigrateOnStartup = "false"       # migrations run in the pipeline with the migrator role
+  ForwardedHeaders__Enabled = "true"
+  # Chain: client → Cloudflare Pages Function (sets X-Forwarded-For = client IP) → Fly edge (appends the
+  # Cloudflare egress IP) → machine. Trust Fly's private network and Cloudflare's published ranges
+  # (list below).
+  ForwardedHeaders__ForwardLimit = "2"
+  ForwardedHeaders__KnownNetworks__0 = "fdaa::/16"
+  # ForwardedHeaders__KnownNetworks__1.. = every range of https://www.cloudflare.com/ips/ (fill before deploying;
+  # until then the Pages egress IP is what the rate limiter sees, so clients behind one PoP share a bucket).
+  # Same-origin through the Pages proxy: no browser calls the API origin directly, so no CORS origins.
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  # One instance: rate limiting and the job worker lease are per process (A04, SPEC-019 §4).
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 250
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+    method = "GET"
+    path = "/health/ready"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[mounts]
+  source = "finora_keys"
+  destination = "/home/app/.aspnet/DataProtection-Keys"

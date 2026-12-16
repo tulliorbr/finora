@@ -48,6 +48,7 @@ if (!isDev)
 var connectionString = config.GetConnectionString("Finora") ?? throw new InvalidOperationException("ConnectionStrings:Finora não configurada.");
 builder.Services.AddFinoraInfrastructure(connectionString);
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi(); // SPEC-013: REST contract at /openapi/v1.json (Development only)
 builder.Services.AddExceptionHandler<ProblemMapping>();
 builder.Services.AddFinoraRateLimits(config);
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
@@ -274,6 +275,11 @@ app.UseRateLimiter();
 app.UseMiddleware<RequestContextMiddleware>();
 app.UseAuthorization();
 app.UseMiddleware<GraphQLCsrfMiddleware>();
+
+if (isDev)
+{
+    app.MapOpenApi();
+}
 
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = c => c.Tags.Contains("ready") });
