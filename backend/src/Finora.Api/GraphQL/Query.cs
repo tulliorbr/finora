@@ -16,7 +16,12 @@ namespace Finora.Api.GraphQL;
 
 public sealed record Viewer(Guid Id, string DisplayName, string Email, IReadOnlyList<MembershipView> Workspaces);
 
-public sealed record WorkspaceView(Guid Id, string Name, string Currency, string TimeZone, Domain.Workspaces.WorkspaceRole Role);
+public sealed record WorkspaceView(Guid Id, string Name, string Currency, string TimeZone, Domain.Workspaces.WorkspaceRole Role)
+{
+    /// <summary>Optimistic concurrency token for updateWorkspace (BR-012-05).</summary>
+    public Task<int> GetVersion(IResolverContext context) =>
+        context.RunAsync<IFinoraDb, int>(db => db.Workspaces.AsNoTracking().Where(w => w.Id == Id).Select(w => w.Version).SingleAsync(context.RequestAborted));
+}
 
 public sealed record TransactionFilterInput(
     IReadOnlyList<TransactionType>? Types,

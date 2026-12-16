@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Finora.Application.Abstractions;
 using Finora.Application.Accounts;
 using Finora.Application.Common;
@@ -172,8 +173,31 @@ public sealed class TransactionObjectType : ObjectType<Transaction>
             var u = await ctx.DataLoader<UserByIdDataLoader>().LoadAsync(ctx.Parent<Transaction>().CreatedBy, ctx.RequestAborted);
             return new Author(ctx.Parent<Transaction>().CreatedBy, u?.DisplayName ?? "Usuário removido");
         });
+        d.Field("entries")
+            .Description("Linha do tempo de lançamentos (imutáveis) desta movimentação.")
+            .Type<NonNullType<ListType<NonNullType<ObjectType<JournalEntryView>>>>>()
+            .Cost(20)
+            .Resolve(ctx => ctx.RunAsync<IFinoraDb, List<JournalEntryView>>(async db =>
+            {
+                var id = ctx.Parent<Transaction>().Id;
+                var entries = await db.JournalEntries.AsNoTracking().Where(e => e.TransactionId == id).OrderBy(e => e.CreatedAt).ToListAsync(ctx.RequestAborted);
+                var entryIds = entries.Select(e => e.Id).ToList();
+                var postings = await db.Postings.AsNoTracking().Where(p => entryIds.Contains(p.JournalEntryId)).ToListAsync(ctx.RequestAborted);
+                var ledgerIds = postings.Select(p => p.LedgerAccountId).Distinct().ToList();
+                var names = await db.FinancialAccounts.AsNoTracking().Where(a => ledgerIds.Contains(a.LedgerAccountId)).Select(a => new { a.LedgerAccountId, a.Name })
+                    .Concat(db.Categories.AsNoTracking().Where(c => ledgerIds.Contains(c.LedgerAccountId)).Select(c => new { c.LedgerAccountId, c.Name }))
+                    .ToDictionaryAsync(x => x.LedgerAccountId, x => x.Name, ctx.RequestAborted);
+                return entries.Select(e => new JournalEntryView(e.Id, e.Type, e.EffectiveDate, e.CompetenceDate, e.Reason, e.CreatedAt,
+                    postings.Where(p => p.JournalEntryId == e.Id).OrderByDescending(p => p.Amount)
+                        .Select(p => new PostingView(names.GetValueOrDefault(p.LedgerAccountId, "Saldos iniciais"), p.Amount)).ToList())).ToList();
+            }));
     }
 }
+
+public sealed record JournalEntryView(Guid Id, Domain.Ledger.JournalEntryType Type, DateOnly EffectiveDate, DateOnly CompetenceDate, string? Reason, DateTimeOffset CreatedAt, IReadOnlyList<PostingView> Postings);
+
+/// <summary>Debit is positive, credit negative (double entry).</summary>
+public sealed record PostingView(string Target, decimal Amount);
 
 /// <summary>Author without e-mail (NFR-SEC privacy; e-mails only via members list for admins).</summary>
 public sealed record Author(Guid Id, string DisplayName);

@@ -512,6 +512,16 @@ type ImportSummary {
   imported: Int!
 }
 
+type JournalEntryView {
+  id: UUID!
+  type: JournalEntryType!
+  effectiveDate: LocalDate!
+  competenceDate: LocalDate!
+  reason: String
+  createdAt: DateTime!
+  postings: [PostingView!]!
+}
+
 type LeaveWorkspacePayload {
   done: Done
   errors: [LeaveWorkspaceError!]
@@ -575,6 +585,11 @@ type PeriodComparison {
   expenses: MetricComparison!
   result: MetricComparison!
   byCategory: [CategoryComparison!]!
+}
+
+type PostingView {
+  target: String!
+  amount: Decimal!
 }
 
 type ReclassifyTransactionPayload {
@@ -691,6 +706,8 @@ type Transaction {
   category: Category
   series: RecurringSeries
   createdBy: Author!
+  "Linha do tempo de lançamentos (imutáveis) desta movimentação."
+  entries: [JournalEntryView!]! @cost(weight: "20")
 }
 
 "A connection to a list of items."
@@ -777,6 +794,7 @@ type WorkspaceMembership {
 }
 
 type WorkspaceView {
+  version: Int! @cost(weight: "10")
   id: UUID!
   name: String!
   currency: String!

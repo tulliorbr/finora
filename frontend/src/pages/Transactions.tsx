@@ -1,0 +1,124 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useQuery } from '@apollo/client/react';
+import { graphql } from '../gql';
+import type { TransactionStatus, TransactionType } from '../gql/graphql';
+import { DataState, Money, PageHeader, StatusBadge } from '../components/ui';
+import { TransactionForm } from '../features/TransactionForm';
+import { AccountOptionsQuery } from '../features/queries';
+import { useWorkspace } from '../auth/session';
+import { downloadCsv } from '../lib/rest';
+import { formatDate } from '../lib/dates';
+import { nodesOf } from '../lib/graph';
+import { signedAmount } from '../lib/money';
+import { useToast } from '../components/toast';
+import { t } from '../i18n/pt-BR';
+
+const TransactionsQuery = graphql(`
+  query Transactions($filter: TransactionFilterInput, $after: String) {
+    transactions(filter: $filter, first: 50, after: $after, orderBy: { field: DATE, descending: true }) {
+      edges { node {
+        id type status description amount netAmount dueDate settlementDate competenceDate isOverdue origin currency
+        account { id name } destinationAccount { id name } category { id name }
+      } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+`);
+
+const ORIGIN: Record<string, string> = { IMPORT: 'importada', RECURRENCE: 'recorrente', INTEGRATION: 'integração' };
+
+export default function Transactions() {
+  const { workspace, canWrite } = useWorkspace();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const [form, setForm] = useState(false);
+  const accounts = useQuery(AccountOptionsQuery);
+  const search = params.get('q') ?? '';
+  const type = params.get('type') as TransactionType | null;
+  const status = params.get('status') as TransactionStatus | null;
+  const accountId = params.get('account');
+  const from = params.get('from') ?? '';
+  const to = params.get('to') ?? '';
+  const overdue = params.get('overdue') === '1';
+  const seriesId = params.get('series');
+
+  const filter = useMemo(() => ({
+    search: search || null,
+    types: type ? [type] : null,
+    statuses: status ? [status] : null,
+    accountIds: accountId ? [accountId] : null,
+    from: from || null,
+    to: to || null,
+    overdue: overdue || null,
+    seriesId: seriesId || null,
+  }), [search, type, status, accountId, from, to, overdue, seriesId]);
+  const { data, loading, error, refetch, fetchMore } = useQuery(TransactionsQuery, { variables: { filter } });
+  const rows = nodesOf(data?.transactions);
+  const set = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const exportCsv = () => downloadCsv('/api/exports/transactions.csv', {
+    search: search || undefined, types: type ?? undefined, statuses: status ?? undefined, accountIds: accountId ?? undefined, from: from || undefined, to: to || undefined,
+  }, workspace.workspaceId).catch((e: Error) => toast.show({ message: e.message, tone: 'error' }));
+
+  return (
+    <>
+      <PageHeader title={t.nav.transactions} actions={<>
+        {canWrite && <button type="button" onClick={() => setForm(true)}>+ Nova movimentação</button>}
+        <button type="button" className="secondary" onClick={() => void exportCsv()}>Exportar CSV</button>
+      </>} />
+      <form className="filters" role="search" onSubmit={(e) => e.preventDefault()} aria-label="Filtros de movimentações">
+        <label>Buscar <input type="search" defaultValue={search} onChange={(e) => set('q', e.target.value)} placeholder="Descrição ou observação" /></label>
+        <label>Tipo
+          <select value={type ?? ''} onChange={(e) => set('type', e.target.value)}>
+            <option value="">Todos</option>{(['INCOME', 'EXPENSE', 'TRANSFER'] as const).map((k) => <option key={k} value={k}>{t.type[k]}</option>)}
+          </select>
+        </label>
+        <label>Situação
+          <select value={status ?? ''} onChange={(e) => set('status', e.target.value)}>
+            <option value="">Todas</option>{(['PLANNED', 'SETTLED', 'PARTIALLY_REVERSED', 'REVERSED', 'CANCELLED'] as const).map((k) => <option key={k} value={k}>{t.status[k]}</option>)}
+          </select>
+        </label>
+        <label>Conta
+          <select value={accountId ?? ''} onChange={(e) => set('account', e.target.value)}>
+            <option value="">Todas</option>{nodesOf(accounts.data?.accounts).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label>De <input type="date" value={from} onChange={(e) => set('from', e.target.value)} /></label>
+        <label>Até <input type="date" value={to} onChange={(e) => set('to', e.target.value)} /></label>
+        <label className="checkbox"><input type="checkbox" checked={overdue} onChange={(e) => set('overdue', e.target.checked ? '1' : '')} /> Só vencidas</label>
+      </form>
+      <DataState loading={loading && !data} error={error} onRetry={() => void refetch()} empty={rows.length === 0} emptyText="Nenhuma movimentação encontrada.">
+        <div className="table-wrap">
+          <table className="table">
+            <caption className="sr-only">Movimentações</caption>
+            <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Conta</th><th scope="col">Categoria</th><th scope="col">Situação</th><th scope="col" className="num">Valor</th></tr></thead>
+            <tbody>
+              {rows.map((x) => (
+                <tr key={x.id} className={x.status === 'PLANNED' ? 'row--planned' : x.status === 'CANCELLED' ? 'row--muted' : ''}>
+                  <td>{formatDate(x.settlementDate ?? x.dueDate)}</td>
+                  <td><Link to={`/transactions/${x.id}`}>{x.description}</Link>{ORIGIN[x.origin] && <span className="muted small"> · {ORIGIN[x.origin]}</span>}</td>
+                  <td>{x.account.name}{x.destinationAccount && <> → {x.destinationAccount.name}</>}</td>
+                  <td>{x.category?.name ?? (x.type === 'TRANSFER' ? 'Transferência' : '—')}</td>
+                  <td><StatusBadge status={x.status} overdue={x.isOverdue} /></td>
+                  <td className="num">
+                    {x.type === 'TRANSFER'
+                      ? <Money value={x.amount} currency={x.currency} />
+                      : <Money value={signedAmount(x.type, x.netAmount)} currency={x.currency} signed flow />}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data?.transactions?.pageInfo.hasNextPage && (
+          <button type="button" className="secondary" onClick={() => void fetchMore({ variables: { after: data.transactions!.pageInfo.endCursor } })}>Carregar mais</button>
+        )}
+      </DataState>
+      <TransactionForm open={form} onClose={() => setForm(false)} defaultType={type === 'INCOME' || type === 'TRANSFER' ? type : 'EXPENSE'} />
+    </>
+  );
+}
