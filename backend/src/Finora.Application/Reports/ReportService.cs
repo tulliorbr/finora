@@ -80,7 +80,7 @@ public sealed record DashboardSummary(
     IReadOnlyList<MonthPoint> LastSixMonths);
 
 /// <summary>Indicators of SPEC-015 (RPT-01..12). All computed server-side (BR-015-01).</summary>
-public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClock clock)
+public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClock clock, Ledger.BalanceReader balances)
 {
     public const int MaxYears = 5;
 
@@ -90,10 +90,7 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
     {
         var accounts = await AccountsAsync(accountIds, ct);
         var ledgerIds = accounts.Select(a => a.LedgerAccountId).ToArray();
-        var sums = await db.Postings.Where(p => ledgerIds.Contains(p.LedgerAccountId) && p.EffectiveDate <= date)
-            .GroupBy(p => p.LedgerAccountId)
-            .Select(g => new { g.Key, Total = g.Sum(p => p.Amount) })
-            .ToDictionaryAsync(x => x.Key, x => x.Total, ct);
+        var sums = await balances.AtAsync(ledgerIds, date, ct);
         var lines = accounts
             .Where(a => a.IsActive || sums.GetValueOrDefault(a.LedgerAccountId) != 0m)
             .Select(a => new AccountBalanceLine(a.Id, a.Name, a.Type, sums.GetValueOrDefault(a.LedgerAccountId)))
@@ -366,14 +363,14 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
             """;
         var rows = await db.Database.SqlQueryRaw<MonthRow>(sql, ctx.WorkspaceId, filter.From, filter.To, scope.CategoryLedgers, scope.AllAccounts, scope.AccountLedgers).ToListAsync(ct);
 
-        var balanceChanges = await db.Database.SqlQuery<MonthBalance>($"""
-            select date_trunc('month', p.effective_date)::date as month, sum(p.amount) as total
-            from postings p
-            where p.workspace_id = {ctx.WorkspaceId} and p.ledger_account_id = any({scope.AccountLedgers}) and p.effective_date <= {filter.To}
-            group by 1
-            """).ToListAsync(ct);
-
         var today = clock.Today(ctx.Workspace.TimeZone);
+        var cutoffs = new List<DateOnly>();
+        for (var m = new DateOnly(filter.From.Year, filter.From.Month, 1); m <= filter.To; m = m.AddMonths(1))
+        {
+            cutoffs.Add(Min(Min(m.AddMonths(1).AddDays(-1), filter.To), today));
+        }
+
+        var closings = await balances.TotalsAtAsync(scope.AccountLedgers, cutoffs, ct);
         var points = new List<MonthPoint>();
         for (var m = new DateOnly(filter.From.Year, filter.From.Month, 1); m <= filter.To; m = m.AddMonths(1))
         {
@@ -381,15 +378,13 @@ public sealed class ReportService(IFinoraDb db, RequestContext ctx, WorkspaceClo
             var inMonth = rows.Where(r => r.Month == m).Select(r => new LedgerAmount(r.LedgerAccountId, r.Kind, r.Total));
             var totals = Totals(inMonth, scope);
             var balanceDate = Min(Min(monthEnd, filter.To), today);
-            var closing = balanceChanges.Where(b => b.Month <= new DateOnly(balanceDate.Year, balanceDate.Month, 1)).Sum(b => b.Total);
+            var closing = closings[balanceDate];
             var partial = m < filter.From || monthEnd > filter.To;
             points.Add(new MonthPoint(m.Year, m.Month, partial, totals.Income, totals.Expenses, totals.Result, closing));
         }
 
         return points;
     }
-
-    private sealed record MonthBalance(DateOnly Month, decimal Total);
 
     private static CategoryDistribution Distribution(IEnumerable<LedgerAmount> rows, Scope scope, CategoryLevel level)
     {

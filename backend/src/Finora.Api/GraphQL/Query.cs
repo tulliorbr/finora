@@ -62,9 +62,11 @@ public sealed class Query
         return new Viewer(me.Id, me.DisplayName, me.Email, ws);
     }, requireWorkspace: false);
 
-    public WorkspaceView GetWorkspace([Service] RequestContext ctx)
+    // Query resolvers must read the request's RequestContext: [Service] in a query resolves a resolver-level scope
+    // whose RequestContext is empty (the Settings page always got WORKSPACE_REQUIRED).
+    public WorkspaceView GetWorkspace(IResolverContext context)
     {
-        var w = ctx.Workspace;
+        var w = context.RequestServices.GetRequiredService<RequestContext>().Workspace;
         return new WorkspaceView(w.Id, w.Name, w.Currency, w.TimeZone, w.Role);
     }
 

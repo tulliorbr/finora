@@ -1,4 +1,4 @@
-import { createAccount, expect, test } from './fixtures';
+import { createAccount, expect, expectAccessible, test } from './fixtures';
 
 // NFR-UX-01: keyboard navigation.
 test('skip link is the first focusable element and moves focus to main', async ({ page, gql }) => {
@@ -10,4 +10,14 @@ test('skip link is the first focusable element and moves focus to main', async (
   await expect(skip).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('#main')).toBeFocused();
+});
+
+// SPEC-016 / UI settings: the workspace and members load (regression: the `workspace` query resolved an empty
+// request context and always answered WORKSPACE_REQUIRED) and the page is accessible.
+test('settings shows the workspace, its members and an invitation link', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.getByRole('heading', { name: 'Workspace' })).toBeVisible();
+  await expect(page.getByLabel('Nome')).not.toHaveValue('');
+  await expect(page.getByRole('heading', { name: 'Membros' })).toBeVisible();
+  await expectAccessible(page);
 });

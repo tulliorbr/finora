@@ -74,11 +74,21 @@ public readonly record struct CsvCell(string? Text, decimal? Number, DateOnly? D
     public static CsvCell Of(DateOnly? d) => new(null, null, d);
 }
 
-/// <summary>CSV exports (SPEC-015 §5).</summary>
-public sealed class CsvExporter(IFinoraDb db, RequestContext ctx, TransactionQueries transactions, AccountQueries accounts, ReportService reports, CommandRunner runner)
+/// <summary>BR-015-23: export row limit (configurable so tests can exercise EXPORT_TOO_LARGE).</summary>
+public sealed class ExportLimits
 {
-    /// <summary>BR-015-22: export limit.</summary>
-    public const int MaxRows = 50_000;
+    public const int DefaultMaxRows = 100_000;
+
+    public int MaxRows { get; init; } = DefaultMaxRows;
+}
+
+/// <summary>
+/// CSV exports (SPEC-015 §5). All validation (permission, row limit) happens before the first byte is written,
+/// so the endpoint can stream straight to the response body (BR-015-23) and still answer 422 on errors.
+/// </summary>
+public sealed class CsvExporter(IFinoraDb db, RequestContext ctx, TransactionQueries transactions, AccountQueries accounts, ReportService reports, CommandRunner runner, ExportLimits limits)
+{
+    private int MaxRows => limits.MaxRows;
 
     public async Task TransactionsAsync(TextWriter output, CsvFormat format, TransactionFilter filter, CancellationToken ct)
     {
@@ -119,10 +129,16 @@ public sealed class CsvExporter(IFinoraDb db, RequestContext ctx, TransactionQue
     {
         ctx.Require(Domain.Workspaces.Permission.Read);
         var account = await accounts.FindAsync(accountId, ct) ?? throw new NotFoundException("FinancialAccount", "accountId");
+        var lineCount = await db.Postings.AsNoTracking()
+            .CountAsync(p => p.LedgerAccountId == account.LedgerAccountId && p.EffectiveDate >= from && p.EffectiveDate <= to, ct);
+        if (lineCount > MaxRows)
+        {
+            throw new BusinessRuleException(ErrorCodes.ExportTooLarge, $"A exportação excede {MaxRows} linhas; refine o período.");
+        }
+
         var w = new CsvWriter(output, format);
         await w.RowAsync("data", "descricao", "contrapartida", "tipo_lancamento", "valor", "saldo", "moeda");
         string? cursor = null;
-        var count = 0;
         while (true)
         {
             var st = await accounts.StatementAsync(account, from, to, false, new PageRequest(PageRequest.MaxSize, cursor, null, null), ct);
@@ -134,10 +150,6 @@ public sealed class CsvExporter(IFinoraDb db, RequestContext ctx, TransactionQue
             foreach (var line in st.Lines.Items.Select(i => i.Node))
             {
                 await w.RowAsync(line.EffectiveDate, line.Description, line.CounterpartName, line.EntryType.ToString().ToUpperInvariant(), line.Amount, line.RunningBalance, account.Currency);
-                if (++count > MaxRows)
-                {
-                    throw new BusinessRuleException(ErrorCodes.ExportTooLarge, $"A exportação excede {MaxRows} linhas; refine o período.");
-                }
             }
 
             if (!st.Lines.HasNextPage)

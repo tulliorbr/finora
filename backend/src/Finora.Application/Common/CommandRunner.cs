@@ -38,6 +38,12 @@ public sealed record CommandResult(Guid Id, bool Replayed);
 public static class FinoraMetrics
 {
     public const string MeterName = "Finora";
+
+    /// <summary>Spans of background jobs (NFR-OBS-02).</summary>
+    public const string JobsSourceName = "Finora.Jobs";
+
+    public static readonly System.Diagnostics.ActivitySource Jobs = new(JobsSourceName);
+
     private static readonly Meter Meter = new(MeterName);
 
     public static readonly Counter<long> EntriesPosted = Meter.CreateCounter<long>("finora.ledger.entries.posted");

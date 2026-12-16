@@ -145,7 +145,7 @@ public class GraphQLApiTests(ApiFactory factory)
     }
 
     [Fact]
-    [Trait("AC", "AC-016-07")]
+    [Trait("AC", "AC-016-08")]
     public async Task Other_workspace_header_is_not_found_and_missing_header_requires_workspace()
     {
         var ana = await factory.NewUserAsync("Ana");
@@ -229,6 +229,56 @@ public class GraphQLApiTests(ApiFactory factory)
         Assert.StartsWith("id;tipo;status;descricao;", text, StringComparison.Ordinal);
         Assert.Contains(";'=HYPERLINK(1);", text, StringComparison.Ordinal);
         Assert.Contains(";1234,50;", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("NFR", "NFR-SEC-04")]
+    public async Task Graphql_body_over_256_kb_is_rejected()
+    {
+        var api = await factory.NewUserAsync();
+        var padding = new string(' ', (int)Program.GraphQLMaxBodyBytes);
+        var res = await api.RawGraphQLAsync("{ viewer { workspaces { workspaceId } } }" + padding);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, res.StatusCode);
+        var ok = await api.RawGraphQLAsync("{ viewer { workspaces { workspaceId } } }" + new string(' ', 200 * 1024));
+        Assert.True(ok.StatusCode == HttpStatusCode.OK, await ok.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    [Trait("NFR", "NFR-OBS-03")]
+    public async Task Graphql_errors_carry_the_trace_id()
+    {
+        var api = await factory.NewUserAsync();
+        var res = await api.RawGraphQLAsync("{ transactions(first: 1000) { edges { node { id } } } }");
+        var body = (await res.Content.ReadFromJsonAsync<JsonObject>())!;
+        var traceId = body["errors"]![0]!["extensions"]!["traceId"]!.GetValue<string>();
+        Assert.Matches("^[0-9a-f]{32}$", traceId);
+
+        // Validation errors (unknown field) bypass HC error filters: the trace travels in the response header.
+        var invalid = await api.RawGraphQLAsync("{ viewer { naoExiste } }");
+        Assert.Matches("^[0-9a-f]{32}$", invalid.Headers.GetValues("Finora-Trace-Id").Single());
+    }
+
+    [Fact]
+    [Trait("BR", "BR-015-23")]
+    public async Task Csv_export_over_limit_returns_422_instead_of_a_truncated_stream()
+    {
+        var api = await factory.NewUserAsync();
+        var acc = await NewAccount(api);
+        var cat = await Category(api, "Mercado");
+        for (var i = 0; i <= ApiFactory.ExportMaxRows; i++)
+        {
+            await api.OkAsync("""
+                mutation($key: UUID!, $account: UUID!, $category: UUID!) {
+                  createTransaction(input: { idempotencyKey: $key, type: EXPENSE, status: SETTLED, description: "Compra", amount: "1.00", accountId: $account, categoryId: $category }) { transaction { id } }
+                }
+                """, new { key = Guid.NewGuid(), account = acc, category = cat });
+        }
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/api/exports/transactions.csv");
+        req.Headers.Add("Finora-Workspace-Id", api.WorkspaceId);
+        var res = await api.Http.SendAsync(req);
+        Assert.Equal((HttpStatusCode)422, res.StatusCode);
+        Assert.Equal("EXPORT_TOO_LARGE", (await res.Content.ReadFromJsonAsync<JsonObject>())!["code"]!.GetValue<string>());
     }
 
     [Fact]

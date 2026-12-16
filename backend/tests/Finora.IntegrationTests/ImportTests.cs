@@ -14,8 +14,13 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
 {
     private static readonly ImportMapping GenericBank = new()
     {
-        DateColumn = 0, DateFormat = "dd/MM/yyyy", AmountColumn = 3, DecimalSeparator = ',', ThousandsSeparator = '.',
-        DescriptionColumns = [1], HasHeader = true,
+        DateColumn = 0,
+        DateFormat = "dd/MM/yyyy",
+        AmountColumn = 3,
+        DecimalSeparator = ',',
+        ThousandsSeparator = '.',
+        DescriptionColumns = [1],
+        HasHeader = true,
     };
 
     private static byte[] File(string name)
@@ -130,7 +135,12 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
         await Expense(ana, acc, await CategoryId(ana, "Energia"), 120m, new DateOnly(2026, 12, 10));
         var id = await UploadAndPreview(ana, acc, File("debito-credito.csv"), new ImportMapping
         {
-            DateColumn = 0, CreditColumn = 2, DebitColumn = 3, DescriptionColumns = [1], DecimalSeparator = ',', ThousandsSeparator = '.',
+            DateColumn = 0,
+            CreditColumn = 2,
+            DebitColumn = 3,
+            DescriptionColumns = [1],
+            DecimalSeparator = ',',
+            ThousandsSeparator = '.',
         });
         var rows = await Rows(id);
         var light = rows.Single(r => r.Amount == -120m);
@@ -154,8 +164,14 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
         var acc = await CreateAccount(ana, "Cartão", 0m, Domain.Accounts.AccountType.CreditCard);
         var id = await UploadAndPreview(ana, acc, File("cartao-sinal-invertido.csv"), new ImportMapping
         {
-            DateColumn = 0, DateFormat = "yyyy-MM-dd", AmountColumn = 2, DecimalSeparator = '.', ThousandsSeparator = null,
-            DescriptionColumns = [1], ExternalIdColumn = 3, InvertSign = true,
+            DateColumn = 0,
+            DateFormat = "yyyy-MM-dd",
+            AmountColumn = 2,
+            DecimalSeparator = '.',
+            ThousandsSeparator = null,
+            DescriptionColumns = [1],
+            ExternalIdColumn = 3,
+            InvertSign = true,
         });
         var b = await Batch(id);
         var key = Key();
@@ -168,20 +184,23 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
         Assert.Equal(3, await App.DbAsync(db => db.Transactions.IgnoreQueryFilters().CountAsync(t => t.ExternalId != null)));
     }
 
-    [Fact]
+    [Theory]
     [Trait("AC", "AC-014-07")]
-    public async Task AC_014_07_Failure_midway_rolls_back_everything()
+    [InlineData(3)]
+    [InlineData(ImportService.ConfirmChunkSize + 3)] // after a whole chunk was already written (same DB transaction)
+    public async Task AC_014_07_Failure_midway_rolls_back_everything(int failAt)
     {
-        var hook = new FailingHook { FailAt = 3 };
+        var hook = new FailingHook { FailAt = failAt };
         var app = await TestApp.CreateAsync(Fixture, s => s.AddSingleton<IImportConfirmHook>(hook));
         try
         {
             var ana = await app.NewWorkspaceAsync();
             var acc = await CreateAccount(ana, "Corrente", 50m);
-            var id = await ana.Svc<ImportService, Guid>(s => s.UploadAsync(acc, "x.csv", File("banco-generico-latin1.csv"), default));
+            var content = failAt < 10 ? File("banco-generico-latin1.csv") : SimulatedCsv(failAt + 10, out _);
+            var id = await ana.Svc<ImportService, Guid>(s => s.UploadAsync(acc, "x.csv", content, default));
             await app.DrainJobsAsync();
             var b = await app.DbAsync(db => db.ImportBatches.IgnoreQueryFilters().SingleAsync(x => x.Id == id));
-            await ana.Svc<ImportService, ImportBatch>(s => s.SetMappingAsync(id, b.Version, GenericBank, false, default));
+            await ana.Svc<ImportService, ImportBatch>(s => s.SetMappingAsync(id, b.Version, failAt < 10 ? GenericBank : SimulatedMapping, false, default));
             await app.DrainJobsAsync();
             b = await app.DbAsync(db => db.ImportBatches.IgnoreQueryFilters().SingleAsync(x => x.Id == id));
             await ana.Svc<ImportService, CommandResult>(s => s.ConfirmAsync(id, Key(), b.Version, default));
@@ -234,14 +253,9 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
     {
         var ana = await App.NewWorkspaceAsync();
         var acc = await CreateAccount(ana, "Corrente", 0m);
-        var sb = new StringBuilder("Data;Descrição;Valor\n");
-        for (var i = 0; i < 20_000; i++)
-        {
-            sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"{1 + (i % 28):00}/11/2026;Compra simulada {i};-{1 + (i % 500)},{i % 100:00}\n");
-        }
-
+        var csv = SimulatedCsv(20_000, out _);
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var id = await UploadAndPreview(ana, acc, Encoding.UTF8.GetBytes(sb.ToString()), new ImportMapping { DateColumn = 0, AmountColumn = 2, DescriptionColumns = [1] });
+        var id = await UploadAndPreview(ana, acc, csv, SimulatedMapping);
         var preview = sw.Elapsed;
         sw.Restart();
         await Confirm(ana, id);
@@ -251,6 +265,21 @@ public class ImportTests(PostgresFixture fixture) : IntegrationTest(fixture)
         Assert.True(final.ImportedCount == 20_000, $"{final.Status} {final.Error} {string.Join(" | ", jobErrors)} preview={preview}");
         Assert.True(preview < TimeSpan.FromSeconds(30), $"preview {preview}");
         Assert.True(confirm < TimeSpan.FromSeconds(60), $"confirm {confirm}");
+    }
+
+    private static readonly ImportMapping SimulatedMapping = new() { DateColumn = 0, AmountColumn = 2, DescriptionColumns = [1] };
+
+    /// <summary>SIMULATED statement with <paramref name="rows"/> distinct expenses in November 2026.</summary>
+    private static byte[] SimulatedCsv(int rows, out int count)
+    {
+        var sb = new StringBuilder("Data;Descrição;Valor\n");
+        for (var i = 0; i < rows; i++)
+        {
+            sb.Append(System.Globalization.CultureInfo.InvariantCulture, $"{1 + (i % 28):00}/11/2026;Compra simulada {i};-{1 + (i % 500)},{i % 100:00}\n");
+        }
+
+        count = rows;
+        return Encoding.UTF8.GetBytes(sb.ToString());
     }
 
     private sealed class FailingHook : IImportConfirmHook

@@ -43,7 +43,7 @@ public sealed record StatementSummary(decimal OpeningBalance, decimal Inflows, d
 public sealed record Statement(StatementSummary Summary, Page<StatementLine> Lines, IReadOnlyList<Transaction> Planned);
 
 /// <summary>Read side of SPEC-007: lists, balances and statements (BR-007-11, BR-007-20..24).</summary>
-public sealed class AccountQueries(IFinoraDb db, RequestContext ctx, WorkspaceClock clock)
+public sealed class AccountQueries(IFinoraDb db, RequestContext ctx, WorkspaceClock clock, Ledger.BalanceReader balances)
 {
     /// <summary>Statement period limit (BR-007-20).</summary>
     public const int MaxStatementYears = 5;
@@ -90,8 +90,7 @@ public sealed class AccountQueries(IFinoraDb db, RequestContext ctx, WorkspaceCl
             .ToDictionaryAsync(b => b.LedgerAccountId, b => b.Balance, ct);
 
     /// <summary>BR-011-30: Σ postings with effectiveDate ≤ date.</summary>
-    public async Task<decimal> BalanceAtAsync(Guid ledgerId, DateOnly date, CancellationToken ct) =>
-        await db.Postings.Where(p => p.LedgerAccountId == ledgerId && p.EffectiveDate <= date).SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
+    public Task<decimal> BalanceAtAsync(Guid ledgerId, DateOnly date, CancellationToken ct) => balances.AtAsync(ledgerId, date, ct);
 
     /// <summary>BR-011-32: current balance + planned effects with dueDate ≤ date (overdue included).</summary>
     public async Task<decimal> ProjectedBalanceAsync(FinancialAccount account, DateOnly date, CancellationToken ct)
@@ -144,15 +143,13 @@ public sealed class AccountQueries(IFinoraDb db, RequestContext ctx, WorkspaceCl
                    case when fa.id is not null then 0 when c.id is not null then 1 else 2 end as counterpart_kind,
                    coalesce(fa.id, c.id) as counterpart_id,
                    coalesce(fa.name, c.name, 'Saldo inicial') as counterpart_name
-            from lines l
+            from (select * from lines where rn > {offset} order by rn limit {size + 1}) l
             left join transactions t on t.id = l.transaction_id
             left join lateral (select p2.ledger_account_id from postings p2
                                where p2.workspace_id = {ws} and p2.journal_entry_id = l.journal_entry_id and p2.id <> l.posting_id limit 1) o on true
             left join financial_accounts fa on fa.ledger_account_id = o.ledger_account_id
             left join categories c on c.ledger_account_id = o.ledger_account_id
-            where l.rn > {offset}
             order by l.rn
-            limit {size + 1}
             """).ToListAsync(ct);
 
         var items = rows.Take(size).Select(r => new PageItem<StatementLine>(

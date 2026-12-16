@@ -288,6 +288,9 @@ public sealed class ImportService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Rows written per SaveChanges during confirmation (memory bound, not a transaction boundary).</summary>
+    public const int ConfirmChunkSize = 5000;
+
     /// <summary>BR-014-41: all transactions, entries, balances and audit in ONE database transaction.</summary>
     public async Task ExecuteConfirmAsync(Guid batchId, CancellationToken ct)
     {
@@ -316,36 +319,54 @@ public sealed class ImportService(
             .Select(c => new CategoryRef(c.Id, c.LedgerAccountId, c.Kind, c.Status == ResourceStatus.Active))
             .ToDictionaryAsync(c => c.Id, ct);
         var op = runner.OperationContext();
-        var drafts = new List<JournalEntryDraft>(included.Count);
-        var created = new List<Transaction>(included.Count);
-        for (var i = 0; i < included.Count; i++)
+
+        // Persist the re-classification, then write in chunks with a cleared change tracker: one SaveChanges for
+        // 20,000 rows (NFR-PERF-06) exhausted a 512 MB API. Still ONE database transaction, so all-or-nothing holds.
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var imported = 0;
+        foreach (var chunk in included.Chunk(ConfirmChunkSize))
         {
-            hook.BeforeRow(i);
-            var r = included[i];
-            var type = r.Amount > 0 ? TransactionType.Income : TransactionType.Expense;
-            var (t, draft) = Transaction.CreateIncomeOrExpense(
-                ctx.WorkspaceId, ctx.Currency, type, settled: true, r.Description!, null, new Money(Math.Abs(r.Amount!.Value), ctx.Currency),
-                account, categories[r.CategoryId!.Value], r.Date, null, r.Date, op, TransactionOrigin.Import);
-            t.SetImportOrigin(TransactionOrigin.Import, r.Id, r.ExternalId, r.Fingerprint);
-            db.Transactions.Add(t);
-            drafts.Add(draft!);
-            created.Add(t);
+            var drafts = new List<JournalEntryDraft>(chunk.Length);
+            var created = new List<Transaction>(chunk.Length);
+            foreach (var r in chunk)
+            {
+                hook.BeforeRow(imported + created.Count);
+                var type = r.Amount > 0 ? TransactionType.Income : TransactionType.Expense;
+                var (t, draft) = Transaction.CreateIncomeOrExpense(
+                    ctx.WorkspaceId, ctx.Currency, type, settled: true, r.Description!, null, new Money(Math.Abs(r.Amount!.Value), ctx.Currency),
+                    account, categories[r.CategoryId!.Value], r.Date, null, r.Date, op, TransactionOrigin.Import);
+                t.SetImportOrigin(TransactionOrigin.Import, r.Id, r.ExternalId, r.Fingerprint);
+                db.Transactions.Add(t);
+                drafts.Add(draft!);
+                created.Add(t);
+            }
+
+            var entries = await poster.PostAsync(drafts, op, ct);
+            for (var i = 0; i < created.Count; i++)
+            {
+                created[i].MarkSettlementEntry(entries[i].Id);
+            }
+
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
+            imported += created.Count;
         }
 
-        var entries = await poster.PostAsync(drafts, op, ct);
-        for (var i = 0; i < created.Count; i++)
-        {
-            created[i].MarkSettlementEntry(entries[i].Id);
-        }
-
+        batch = await db.ImportBatches.SingleAsync(b => b.Id == batchId, ct);
         batch.Status = ImportStatus.Completed;
-        batch.ImportedCount = created.Count;
+        batch.ImportedCount = imported;
         batch.CompletedAt = clock.Now;
         batch.Version++;
-        db.AuditEvents.Add(Domain.Audit.AuditEvent.Create(ctx.WorkspaceId, ctx.UserId, "importCompleted", "ImportBatch", batch.Id, JsonSerializer.Serialize(new { imported = created.Count }), ctx.CorrelationId, clock.Now));
+        db.AuditEvents.Add(Domain.Audit.AuditEvent.Create(ctx.WorkspaceId, ctx.UserId, "importCompleted", "ImportBatch", batch.Id, JsonSerializer.Serialize(new { imported }), ctx.CorrelationId, clock.Now));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        FinoraMetrics.ImportRows.Add(created.Count);
+        FinoraMetrics.ImportRows.Add(imported, new KeyValuePair<string, object?>("classification", "imported"));
+        var skipped = rows.Count - imported;
+        if (skipped > 0)
+        {
+            FinoraMetrics.ImportRows.Add(skipped, new KeyValuePair<string, object?>("classification", "skipped"));
+        }
     }
 
     public async Task MarkFailedAsync(Guid batchId, string error, CancellationToken ct)

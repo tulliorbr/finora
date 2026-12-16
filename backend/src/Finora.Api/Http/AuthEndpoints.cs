@@ -31,7 +31,9 @@ public static class AuthEndpoints
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var g = app.MapGroup("/api/auth").RequireRateLimiting(RateLimits.Auth);
+        // NFR-SEC-03: the strict per-IP "auth" limit applies to credential endpoints (register/login) only;
+        // session plumbing (antiforgery, me, logout) is called on every SPA load and uses the general limit.
+        var g = app.MapGroup("/api/auth").RequireRateLimiting(RateLimits.Api);
 
         g.MapGet("/antiforgery", (HttpContext http, IAntiforgery af) =>
         {
@@ -39,8 +41,8 @@ public static class AuthEndpoints
             return Results.Ok(new { token = tokens.RequestToken, headerName = AntiforgeryHeader });
         });
 
-        g.MapPost("/register", RegisterAsync).AddEndpointFilter<AntiforgeryFilter>();
-        g.MapPost("/login", LoginAsync).AddEndpointFilter<AntiforgeryFilter>();
+        g.MapPost("/register", RegisterAsync).AddEndpointFilter<AntiforgeryFilter>().RequireRateLimiting(RateLimits.Auth);
+        g.MapPost("/login", LoginAsync).AddEndpointFilter<AntiforgeryFilter>().RequireRateLimiting(RateLimits.Auth);
         g.MapPost("/logout", async (SignInManager<AppUser> signIn, UserManager<AppUser> users, HttpContext http) =>
         {
             if (await users.GetUserAsync(http.User) is { } user)

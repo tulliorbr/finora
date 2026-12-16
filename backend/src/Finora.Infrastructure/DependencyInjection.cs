@@ -15,7 +15,9 @@ public static class DependencyInjection
         {
             Configure(o, connectionString);
             o.AddInterceptors(sp.GetServices<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>());
+            o.AddInterceptors(sp.GetRequiredService<SlowCommandInterceptor>());
         });
+        services.AddSingleton<SlowCommandInterceptor>();
         services.AddScoped<IFinoraDb>(sp => sp.GetRequiredService<FinoraDbContext>());
         services.AddScoped<ILedgerStore, LedgerStore>();
         services.AddScoped<IUserDirectory, UserDirectory>();

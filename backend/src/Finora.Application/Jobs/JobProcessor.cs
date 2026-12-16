@@ -41,6 +41,11 @@ public sealed class JobProcessor(IServiceScopeFactory scopes, TimeProvider time,
             return false;
         }
 
+        // One span per job, a new trace root (the enqueuing request has long finished). NFR-OBS-02.
+        using var activity = FinoraMetrics.Jobs.StartActivity($"job {job.Kind}", ActivityKind.Consumer, parentContext: default);
+        activity?.SetTag("finora.job.kind", job.Kind);
+        activity?.SetTag("finora.job.id", job.Id.ToString());
+        activity?.SetTag("finora.job.attempt", job.Attempts);
         var sw = Stopwatch.StartNew();
         using var payloadDoc = JsonDocument.Parse(job.Payload);
         var payload = payloadDoc.RootElement;
@@ -63,6 +68,7 @@ public sealed class JobProcessor(IServiceScopeFactory scopes, TimeProvider time,
         {
             var permanent = ex is DomainException or WorkspaceRequiredException or NotAuthenticatedException || job.Attempts >= BackgroundJob.MaxAttempts;
             var error = ex is DomainException d ? $"{d.Code}: {d.Message}" : $"{ex.GetType().Name}: {ex.Message}{(ex.InnerException is { } inner ? " -> " + inner.Message : string.Empty)}";
+            activity?.SetStatus(ActivityStatusCode.Error, ex.GetType().Name);
             logger.LogWarning(ex, "Job {JobId} ({Kind}) attempt {Attempt} failed; permanent={Permanent}", job.Id, job.Kind, job.Attempts, permanent);
             DateTimeOffset? retryAt = permanent ? null : time.GetUtcNow() + TimeSpan.FromSeconds(5 * Math.Pow(2, job.Attempts));
             await using (var fail = scopes.CreateAsyncScope())
@@ -93,7 +99,7 @@ public sealed class JobProcessor(IServiceScopeFactory scopes, TimeProvider time,
     private static async Task<IJobHandler> PrepareAsync(IServiceProvider sp, BackgroundJob job, CancellationToken ct)
     {
         var ctx = sp.GetRequiredService<RequestContext>();
-        ctx.CorrelationId = "job-" + job.Id.ToString("N")[..12];
+        ctx.CorrelationId = Activity.Current?.TraceId.ToString() ?? "job-" + job.Id.ToString("N")[..12];
         if (job.UserId is { } user)
         {
             ctx.SetUser(user);

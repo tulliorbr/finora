@@ -5,6 +5,9 @@ name: finora
 services:
   postgres:
     image: postgres:17-alpine
+    shm_size: 256mb   # parallel queries need more than Docker's 64 MB default /dev/shm
+    # pg_stat_statements for SQL analysis (NFR-OBS-08); log statements slower than 500 ms on the server side too.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top", "-c", "log_min_duration_statement=500"]
     environment:
       POSTGRES_DB: finora
       POSTGRES_USER: finora
@@ -13,6 +16,7 @@ services:
       - "127.0.0.1:${FINORA_PG_PORT:-5442}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./tools/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U finora -d finora"]
       interval: 5s
@@ -29,7 +33,9 @@ services:
       # "Local": production settings, but plain HTTP on localhost is allowed (TLS terminates at the proxy in real deployments).
       ASPNETCORE_ENVIRONMENT: Local
       Security__AllowInsecureTransport: "true"
-      ConnectionStrings__Finora: Host=postgres;Port=5432;Database=finora;Username=finora;Password=finora;Maximum Pool Size=20
+      # NFR-SEC-09: the API runs as finora_app (DML only); migrations run as the schema owner (tools/postgres/02-app-role.sql).
+      ConnectionStrings__Finora: Host=postgres;Port=5432;Database=finora;Username=finora_app;Password=finora_app;Maximum Pool Size=20
+      ConnectionStrings__FinoraMigrations: Host=postgres;Port=5432;Database=finora;Username=finora;Password=finora
       Database__MigrateOnStartup: "true"
       ForwardedHeaders__Enabled: "true"
       ForwardedHeaders__KnownNetworks__0: 172.16.0.0/12

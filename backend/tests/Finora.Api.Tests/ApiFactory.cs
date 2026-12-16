@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -21,7 +22,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
     public const string WebhookSecret = "segredo-de-teste-simulado";
 
+    /// <summary>Small export limit so the over-limit path is reachable in tests (BR-015-23).</summary>
+    public const int ExportMaxRows = 5;
+
     private int _sqlCommands;
+
+    /// <summary>Every log line written by the host (message, exception and scopes), for AC-016-11.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> Logs { get; } = new();
 
     public void ResetSqlCount() => Volatile.Write(ref _sqlCommands, 0);
 
@@ -46,7 +53,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("RateLimits:Scale", "1000");
         builder.UseSetting("Webhooks:SandboxBank:Secret", WebhookSecret);
         builder.UseSetting("Jobs:PollMilliseconds", "50");
-        builder.ConfigureServices(s => s.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(new CountingInterceptor(this)));
+        builder.ConfigureLogging(l =>
+        {
+            l.AddProvider(new CapturingLoggerProvider(Logs));
+            l.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Information);
+        });
+        builder.ConfigureServices(s =>
+        {
+            s.AddSingleton<Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor>(new CountingInterceptor(this));
+            s.AddSingleton(new Application.Exports.ExportLimits { MaxRows = ExportMaxRows });
+        });
     }
 
     internal void Increment() => Interlocked.Increment(ref _sqlCommands);
@@ -66,6 +82,41 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         api.Password = password;
         return api;
     }
+}
+
+internal sealed class CapturingLoggerProvider(System.Collections.Concurrent.ConcurrentQueue<string> sink) : Microsoft.Extensions.Logging.ILoggerProvider, Microsoft.Extensions.Logging.ISupportExternalScope
+{
+    private Microsoft.Extensions.Logging.IExternalScopeProvider _scopes = new Microsoft.Extensions.Logging.LoggerExternalScopeProvider();
+
+    public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
+
+    public void SetScopeProvider(Microsoft.Extensions.Logging.IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class Logger(CapturingLoggerProvider owner, string category) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => owner._scopes.Push(state);
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var line = new System.Text.StringBuilder($"{logLevel} {category}: {formatter(state, exception)} {state}");
+            owner._scopes.ForEachScope((scope, sb) => sb.Append(" | ").Append(scope), line);
+            if (exception is not null)
+            {
+                line.Append(' ').Append(exception);
+            }
+
+            owner.sink_.Enqueue(line.ToString());
+        }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> sink_ = sink;
 }
 
 internal sealed class CountingInterceptor(ApiFactory factory) : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor

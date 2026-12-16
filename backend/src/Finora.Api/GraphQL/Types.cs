@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Finora.Application.Abstractions;
 using Finora.Application.Accounts;
 using Finora.Application.Common;
@@ -8,6 +7,7 @@ using Finora.Domain.Accounts;
 using Finora.Domain.Categories;
 using Finora.Domain.Recurrence;
 using Finora.Domain.Transactions;
+using Microsoft.EntityFrameworkCore;
 
 namespace Finora.Api.GraphQL;
 

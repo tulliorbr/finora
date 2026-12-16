@@ -1,7 +1,7 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using Finora.Application.Common;
-using RequestContext = Finora.Application.Common.RequestContext;
 using Finora.Domain.Common;
 using Finora.Domain.Monetary;
 using HotChocolate.Execution;
@@ -10,7 +10,7 @@ using HotChocolate.Language;
 using HotChocolate.Resolvers;
 using HotChocolate.Text.Json;
 using HotChocolate.Types.Descriptors;
-using System.Reflection;
+using RequestContext = Finora.Application.Common.RequestContext;
 
 namespace Finora.Api.GraphQL;
 
@@ -87,7 +87,18 @@ public sealed class FinoraErrorFilter : IErrorFilter
     /// <summary>Set at startup: HC schema services are isolated from application services.</summary>
     public static ILogger Logger { get; set; } = Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
 
+    /// <summary>
+    /// Errors raised during execution carry <c>extensions.traceId</c> (NFR-OBS-03). Hot Chocolate 16 does not route
+    /// document validation errors through error filters; those rely on the <c>Finora-Trace-Id</c> response header.
+    /// </summary>
     public IError OnError(IError error)
+    {
+        var mapped = Map(error);
+        var traceId = System.Diagnostics.Activity.Current?.TraceId.ToString();
+        return traceId is null ? mapped : ErrorBuilder.FromError(mapped).SetExtension("traceId", traceId).Build();
+    }
+
+    private static IError Map(IError error)
     {
         switch (error.Exception)
         {

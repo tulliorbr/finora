@@ -6,7 +6,7 @@ schema {
 type Query {
   "Usuário autenticado e seus workspaces (não exige Finora-Workspace-Id)."
   viewer: Viewer! @cost(weight: "10")
-  workspace: WorkspaceView!
+  workspace: WorkspaceView! @cost(weight: "10")
   members: [WorkspaceMember!]! @cost(weight: "10")
   accounts(
     filter: AccountFilterInput

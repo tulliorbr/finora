@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
@@ -78,6 +79,11 @@ builder.Services
     .AddDefaultTokenProviders();
 // Local HTTP only (dev server, docker compose on localhost): never allowed in Production, where TLS is mandatory.
 var insecureTransport = config.GetValue("Security:AllowInsecureTransport", false);
+builder.Services.AddHsts(o =>
+{
+    o.MaxAge = TimeSpan.FromDays(365);
+    o.IncludeSubDomains = true;
+});
 if (insecureTransport && builder.Environment.IsProduction())
 {
     throw new InvalidOperationException("Security:AllowInsecureTransport não pode ser usado em Production.");
@@ -152,7 +158,7 @@ builder.Services
     })
     .ModifyRequestOptions(o => o.IncludeExceptionDetails = false)
     .DisableIntrospection(!isDev)
-    .AddInstrumentation();
+    .AddInstrumentation(o => o.IncludeOperationNameInSpanName = true);
 
 // ---------------- observability (SPEC-017) ----------------
 var otlp = !string.IsNullOrEmpty(config["OTEL_EXPORTER_OTLP_ENDPOINT"]);
@@ -163,12 +169,19 @@ builder.Services.AddOpenTelemetry()
         .AddHttpClientInstrumentation()
         .AddNpgsql()
         .AddSource("HotChocolate.Diagnostics")
+        .AddSource(FinoraMetrics.JobsSourceName)
         .ConfigureIf(otlp, x => x.AddOtlpExporter()))
     .WithMetrics(m => m
         .AddAspNetCoreInstrumentation()
         .AddRuntimeInstrumentation()
         .AddMeter(FinoraMetrics.MeterName)
-        .ConfigureIf(otlp, x => x.AddOtlpExporter()));
+        .ConfigureIf(otlp, x => x.AddOtlpExporter()))
+    // Logs also go over OTLP (NFR-OBS-01); same content as the console, already free of sensitive data (NFR-SEC-07).
+    .WithLogging(l => l.ConfigureIf(otlp, x => x.AddOtlpExporter()), o =>
+    {
+        o.IncludeScopes = true;
+        o.IncludeFormattedMessage = true;
+    });
 
 // Behind a reverse proxy (nginx/Caddy) the client IP comes from X-Forwarded-For; only trust it when configured.
 if (config.GetValue("ForwardedHeaders:Enabled", false))
@@ -176,7 +189,8 @@ if (config.GetValue("ForwardedHeaders:Enabled", false))
     builder.Services.Configure<ForwardedHeadersOptions>(o =>
     {
         o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        o.ForwardLimit = 1;
+        // 1 proxy locally (nginx); 2 in production (Cloudflare Pages Function → Fly edge). See docs/deployment.md.
+        o.ForwardLimit = config.GetValue("ForwardedHeaders:ForwardLimit", 1);
         o.KnownIPNetworks.Clear();
         o.KnownProxies.Clear();
         foreach (var cidr in config.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
@@ -197,12 +211,63 @@ FinoraErrorFilter.Logger = app.Services.GetRequiredService<ILoggerFactory>().Cre
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {
-    await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<FinoraDbContext>().Database.MigrateAsync();
+    // NFR-SEC-09: migrations may use a separate, privileged role; the runtime connection string needs DML only.
+    var migrations = config.GetConnectionString("FinoraMigrations");
+    if (string.IsNullOrEmpty(migrations))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<FinoraDbContext>().Database.MigrateAsync();
+    }
+    else
+    {
+        var options = new DbContextOptionsBuilder<FinoraDbContext>();
+        Finora.Infrastructure.DependencyInjection.Configure(options, migrations);
+        await using var owner = new FinoraDbContext(options.Options, new RequestContext());
+        await owner.Database.MigrateAsync();
+    }
 }
 
 app.UseExceptionHandler();
+if (!isDev && !insecureTransport)
+{
+    app.UseHsts(); // NFR-SEC-01 (TLS terminates at the reverse proxy; X-Forwarded-Proto marks the request as https)
+}
+
 app.UseMiddleware<SecurityHeadersMiddleware>();
+
+// NFR-OBS-03: every response names its trace, including GraphQL validation errors (see FinoraErrorFilter).
+app.Use((http, next) =>
+{
+    if (System.Diagnostics.Activity.Current is { } activity)
+    {
+        http.Response.Headers["Finora-Trace-Id"] = activity.TraceId.ToString();
+    }
+
+    return next(http);
+});
+
+// NFR-SEC-04: GraphQL bodies are capped at 256 KB (Kestrel's global 10 MB limit exists for CSV uploads).
+app.Use((http, next) =>
+{
+    if (!http.Request.Path.StartsWithSegments("/graphql"))
+    {
+        return next(http);
+    }
+
+    if (http.Request.ContentLength > GraphQLMaxBodyBytes)
+    {
+        http.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        return Task.CompletedTask;
+    }
+
+    // Chunked bodies without Content-Length: Kestrel stops reading at the limit (the GraphQL server answers 400).
+    if (http.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+    {
+        limit.MaxRequestBodySize = GraphQLMaxBodyBytes;
+    }
+
+    return next(http);
+});
 app.UseCors();
 app.UseAuthentication();
 app.UseRateLimiter();
@@ -220,7 +285,11 @@ app.MapGraphQL().RequireAuthorization().RequireRateLimiting(RateLimits.Api);
 await app.RunAsync();
 return 0;
 
-public partial class Program;
+public partial class Program
+{
+    public const long GraphQLMaxBodyBytes = 256 * 1024;
+
+}
 
 internal static class OtelExtensions
 {

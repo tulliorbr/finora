@@ -44,20 +44,21 @@ public static class ExportEndpoints
     }
 
     /// <summary>
-    /// Buffers in memory (bounded by <see cref="CsvExporter.MaxRows"/>) so that validation errors still return a proper
-    /// 4xx instead of a truncated 200 stream.
+    /// Streams the CSV straight to the response body (BR-015-23, NFR-PERF-07). Exporters validate before writing,
+    /// so a validation error leaves the response unstarted and the exception handler can still answer 422.
+    /// The writer is deliberately not disposed on failure: disposing flushes the encoding preamble (BOM), which
+    /// would start the response and turn a 422 into a truncated 200.
     /// </summary>
     private static async Task<IResult> Stream(HttpContext http, CsvFormat format, string fileName, Func<TextWriter, Task> write)
     {
-        var buffer = new MemoryStream();
-        await using (var writer = new StreamWriter(buffer, CsvWriter.EncodingFor(format), leaveOpen: true))
-        {
-            await write(writer);
-        }
-
-        buffer.Position = 0;
+        http.Response.ContentType = "text/csv; charset=utf-8";
         http.Response.Headers.CacheControl = "no-store";
-        return Results.File(buffer, "text/csv; charset=utf-8", fileName);
+        http.Response.Headers.ContentDisposition = new System.Net.Mime.ContentDisposition { FileName = fileName, DispositionType = "attachment" }.ToString();
+        var writer = new StreamWriter(http.Response.Body, CsvWriter.EncodingFor(format), bufferSize: 16 * 1024, leaveOpen: true);
+        await write(writer);
+        await writer.FlushAsync(http.RequestAborted);
+        await writer.DisposeAsync();
+        return Results.Empty;
     }
 
     private static CsvFormat ParseFormat(string? format) => format?.ToLowerInvariant() switch

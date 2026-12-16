@@ -1,0 +1,9 @@
+# Reference hardware for SPEC-003 load tests: Postgres 1 vCPU / 1 GB (free-tier-like), API 1 vCPU / 512 MB.
+#   FINORA_RATE_LIMIT_SCALE=1000 docker compose -f docker-compose.yml -f docker-compose.perf.yml up -d --build
+services:
+  postgres:
+    cpus: 1
+    mem_limit: 1g
+  api:
+    cpus: 1
+    mem_limit: 512m
