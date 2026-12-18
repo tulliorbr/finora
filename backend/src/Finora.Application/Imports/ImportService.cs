@@ -297,8 +297,8 @@ public sealed class ImportService(
     /// <summary>BR-014-41: all transactions, entries, balances and audit in ONE database transaction.</summary>
     public async Task ExecuteConfirmAsync(Guid batchId, CancellationToken ct)
     {
-        // Background job: a 20,000-row chunk (and the deferred ledger checks at COMMIT) can exceed Npgsql's 30 s
-        // default command timeout on slower hardware, which would roll back a valid import.
+        // Background job: 20,000 rows can exceed Npgsql's 30 s default command timeout on slower hardware,
+        // which would roll back a valid import. Interactive requests keep the default.
         db.Database.SetCommandTimeout(ConfirmCommandTimeout);
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         var batch = await db.ImportBatches.SingleAsync(b => b.Id == batchId, ct);
@@ -366,6 +366,10 @@ public sealed class ImportService(
         batch.Version++;
         db.AuditEvents.Add(Domain.Audit.AuditEvent.Create(ctx.WorkspaceId, ctx.UserId, "importCompleted", "ImportBatch", batch.Id, JsonSerializer.Serialize(new { imported }), ctx.CorrelationId, clock.Now));
         await db.SaveChangesAsync(ct);
+
+        // The postings_balanced trigger is DEFERRABLE INITIALLY DEFERRED. Left for COMMIT, its per-row checks run
+        // under the connection-string timeout, not the one above; firing them here keeps them under this job's budget.
+        await db.Database.ExecuteSqlRawAsync("SET CONSTRAINTS ALL IMMEDIATE", ct);
         await tx.CommitAsync(ct);
         FinoraMetrics.ImportRows.Add(imported, new KeyValuePair<string, object?>("classification", "imported"));
         var skipped = rows.Count - imported;
