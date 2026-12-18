@@ -209,3 +209,7 @@ Detalhes em [`docs/execution-log.md`](docs/execution-log.md). As principais:
 - `dashboardSummary` no limite da meta sob carga mista com 1 vCPU;
 - exclusão de conta de usuário prevista para a R2;
 - erros de validação de documento do Hot Chocolate 16 sem código mapeado.
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE).
