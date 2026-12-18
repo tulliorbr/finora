@@ -291,9 +291,15 @@ public sealed class ImportService(
     /// <summary>Rows written per SaveChanges during confirmation (memory bound, not a transaction boundary).</summary>
     public const int ConfirmChunkSize = 5000;
 
+    /// <summary>Per-command timeout for the confirmation job (the API's interactive requests keep the default).</summary>
+    public static readonly TimeSpan ConfirmCommandTimeout = TimeSpan.FromMinutes(5);
+
     /// <summary>BR-014-41: all transactions, entries, balances and audit in ONE database transaction.</summary>
     public async Task ExecuteConfirmAsync(Guid batchId, CancellationToken ct)
     {
+        // Background job: a 20,000-row chunk (and the deferred ledger checks at COMMIT) can exceed Npgsql's 30 s
+        // default command timeout on slower hardware, which would roll back a valid import.
+        db.Database.SetCommandTimeout(ConfirmCommandTimeout);
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
         var batch = await db.ImportBatches.SingleAsync(b => b.Id == batchId, ct);
         if (batch.Status != ImportStatus.Importing)
