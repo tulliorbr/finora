@@ -41,7 +41,7 @@ jobs:
           dotnet test --no-build --project tests/Finora.Api.Tests -- --report-trx --results-directory "$GITHUB_WORKSPACE/test-results"
       - name: GraphQL schema snapshot is up to date
         run: git diff --exit-code -- schema.graphql
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-test-results
@@ -90,7 +90,7 @@ jobs:
       - name: Compose logs on failure
         if: failure()
         run: docker compose logs --no-color > compose.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-report
